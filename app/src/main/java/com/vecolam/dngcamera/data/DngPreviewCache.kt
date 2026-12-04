@@ -155,6 +155,7 @@ object DngPreviewCache {
     /** Deletes all previews (app start and close). */
     fun clear(context: Context) {
         synchronized(queue) { queue.clear() }
+        QuickPreviews.clear()
         CoroutineScope(Dispatchers.IO).launch {
             dir(context.applicationContext).listFiles()?.forEach { it.delete() }
         }

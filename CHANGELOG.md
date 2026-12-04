@@ -4,6 +4,8 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 
 ## [Unreleased]
 
+- The viewer shows a photo at once after the shot (the viewfinder image from that moment) and swaps in the full DNG preview when it is ready.
+
 ## [0.12.0] - 2026-12-04
 
 - A focus set by a tap, in the 1:1 loupe or by a long press stays exactly where it is when the photo is taken; some phones used to refocus at the shot.

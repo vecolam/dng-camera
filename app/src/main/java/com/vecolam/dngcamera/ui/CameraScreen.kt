@@ -1425,6 +1425,26 @@ private fun ViewfinderSurface(
             return crop
         }
 
+        // Viewfinder image for the viewer, shown until the DNG preview is ready. The view is upright on the
+        // screen; turned by the device rotation plus the display rotation it is upright like the photo.
+        DisposableEffect(boundTextureView) {
+            viewModel.controller.viewfinderSnapshotProvider = provider@{ deviceRotation ->
+                val tv = boundTextureView ?: return@provider null
+                if (!tv.isAvailable) return@provider null
+                val rawBmp = tv.bitmap ?: return@provider null
+                val matrix = Matrix()
+                tv.getTransform(matrix)
+                @Suppress("DEPRECATION")
+                val displayRotation = (tv.context.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.rotation * 90
+                val extra = (deviceRotation + displayRotation) % 360
+                if (extra != 0) matrix.postRotate(extra.toFloat())
+                if (matrix.isIdentity) rawBmp else Bitmap.createBitmap(rawBmp, 0, 0, rawBmp.width, rawBmp.height, matrix, true).also {
+                    if (it != rawBmp) rawBmp.recycle()
+                }
+            }
+            onDispose { viewModel.controller.viewfinderSnapshotProvider = null }
+        }
+
         // Live feed for the loupe tied to the real rotation and the moved center
         LaunchedEffect(isDmfOpen, effectiveLoupePoint, loupeCropPx) {
             while (isDmfOpen) {
@@ -2784,7 +2804,8 @@ private fun FullscreenPhotoPage(
     onFileMissing: () -> Unit
 ) {
     val context = LocalContext.current
-    var fullBitmap by remember(photo.uri) { mutableStateOf<Bitmap?>(null) }
+    // At once the viewfinder image from the moment of the shot (if there is one), then the real DNG preview
+    var fullBitmap by remember(photo.uri) { mutableStateOf<Bitmap?>(com.vecolam.dngcamera.data.QuickPreviews.get(photo.uri?.toString())) }
     var isMissing by remember(photo.uri) { mutableStateOf(false) }
 
     // First a quick preview from the cache, otherwise a full DNG decode (and saving it for the next opening)

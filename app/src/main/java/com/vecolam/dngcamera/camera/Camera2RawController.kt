@@ -190,6 +190,11 @@ class Camera2RawController(
     var currentDeviceOrientationDegrees: Int = 0
         private set
 
+    /** Set by the UI: the viewfinder image turned upright for the given device rotation (main thread only). */
+    var viewfinderSnapshotProvider: ((deviceRotationDegrees: Int) -> android.graphics.Bitmap?)? = null
+    // Viewfinder image of the last single shot, handed to the viewer once its DNG is saved
+    @Volatile private var pendingQuickPreview: android.graphics.Bitmap? = null
+
     private val orientationEventListener = object : OrientationEventListener(context, SensorManager.SENSOR_DELAY_UI) {
         override fun onOrientationChanged(orientation: Int) {
             if (orientation == ORIENTATION_UNKNOWN) return
@@ -3220,6 +3225,15 @@ class Camera2RawController(
         val state = _uiState.value
         val stillIso = (state.manualIso ?: state.lockedIso ?: state.iso ?: lastMeasuredIso).coerceIn(state.minIso, state.maxIso)
         val stillExp = (state.manualExposureTimeNs ?: state.lockedExposureTimeNs ?: state.exposureTimeNs ?: lastMeasuredExpTime).coerceIn(state.minExposureTimeNs, state.maxExposureTimeNs)
+        // Single shots only: in focus or exposure bracketing the viewfinder would not match each photo
+        pendingQuickPreview = null
+        if (state.shutterMode == ShutterMode.NORMAL && state.selectedLens?.isFrontFacing != true) {
+            val rotation = currentDeviceOrientationDegrees
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                pendingQuickPreview = try { viewfinderSnapshotProvider?.invoke(rotation) } catch (e: Throwable) { null }
+                CameraDiagnostics.log("QUICK_PREVIEW", "Viewfinder image for the viewer: ${pendingQuickPreview?.let { "${it.width}x${it.height}" } ?: "none"}, rotation $rotation")
+            }
+        }
         captureStillFrame(stillIso, stillExp, onShutterFeedback)
     }
 
@@ -3490,6 +3504,9 @@ class Camera2RawController(
             )
             saveResult.onSuccess { dng ->
                 CameraDiagnostics.logDngSaveBenchmark(isSuccess = true)
+                val quick = pendingQuickPreview
+                pendingQuickPreview = null
+                if (quick != null && dng.uri != null) com.vecolam.dngcamera.data.QuickPreviews.put(dng.uri.toString(), quick)
                 val wasTimelapse = _uiState.value.isTimelapseRunning
                 _uiState.update { it.copy(lastSavedResult = dng, sessionPhotos = listOf(dng) + it.sessionPhotos, isCapturing = false, exposureCountdownText = null) }
                 if (!wasTimelapse) {
@@ -3499,6 +3516,7 @@ class Camera2RawController(
                     }
                 }
             }.onFailure { err ->
+                pendingQuickPreview = null
                 Log.e(TAG, "Failed to save DNG", err)
                 CameraDiagnostics.logDngSaveBenchmark(isSuccess = false, errorMessage = err.message)
                 _uiState.update {
