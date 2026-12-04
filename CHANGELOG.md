@@ -5,6 +5,7 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 ## [Unreleased]
 
 - Swiping through photos in the viewer no longer flashes: the next photos are prepared in advance.
+- Viewer zoom: a tap steps fitted, 100% and 200% into the tapped spot, a double tap goes straight to 200%; a magnifier at the bottom right shows the zoom.
 - The full-resolution preview of a photo is ready in about half a second instead of four: the app now develops its DNG files itself (Android's decoder remains as a fallback).
 
 ## [0.12.0] - 2026-12-04

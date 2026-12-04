@@ -1,5 +1,6 @@
 package com.vecolam.dngcamera.ui
 
+import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.Manifest
 import android.content.Context
@@ -2834,22 +2835,17 @@ private fun FullscreenPhotoPage(
         val containerWidth = constraints.maxWidth.toFloat()
         val containerHeight = constraints.maxHeight.toFloat()
 
-        // 100% native scale: 1 sensor pixel = exactly 1 display pixel (pure sharpness)
-        val fullResolutionScale = remember(imageSize, containerWidth, containerHeight) {
-            val bmp = imageSize
-            if (bmp != null && containerWidth > 0f && containerHeight > 0f) {
-                val scaleX = containerWidth / bmp.width.toFloat()
-                val scaleY = containerHeight / bmp.height.toFloat()
-                val fitScale = minOf(scaleX, scaleY)
-                if (fitScale > 0f) (1f / fitScale).coerceIn(1.5f, 3.5f) else 2.5f
-            } else {
-                2.5f
-            }
+        // Screen pixels per photo pixel when the photo fits the screen; zoom levels are relative to it
+        val fitScale = remember(imageSize, containerWidth, containerHeight) {
+            val img = imageSize
+            if (img != null && containerWidth > 0f && containerHeight > 0f) {
+                minOf(containerWidth / img.width.toFloat(), containerHeight / img.height.toFloat())
+            } else 0f
         }
-
-        // Maximum zoom is stopped exactly at 100% sharpness (no digital blur)
-        val maxScale = fullResolutionScale
-        val targetScale = fullResolutionScale
+        // Scale factors (1 = fitted) for 100 % (1 photo pixel = 1 screen pixel) and 200 %
+        val scale100 = if (fitScale > 0f) maxOf(1f, 1f / fitScale) else 2.5f
+        val scale200 = if (fitScale > 0f) maxOf(1f, 2f / fitScale) else 5f
+        val maxScale = scale200
 
         var scale by remember { mutableFloatStateOf(1f) }
         var offset by remember { mutableStateOf(Offset.Zero) }
@@ -2877,14 +2873,29 @@ private fun FullscreenPhotoPage(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
-                    // One touch handler: a tap switches the zoom at once (without waiting for a double tap),
-                    // one-finger movement when zoomed pans the photo, otherwise it belongs to switching to the next photo
-                    .pointerInput(targetScale, maxScale, containerWidth, containerHeight) {
+                    // One touch handler. A tap steps fitted -> 100 % -> 200 % -> fitted, a second quick tap goes
+                    // straight to 200 %, both keeping the tapped spot under the finger (no waiting for a double tap).
+                    // One-finger movement when zoomed pans the photo, otherwise it belongs to switching photos.
+                    .pointerInput(scale100, scale200, containerWidth, containerHeight) {
                         fun clampOffset(value: Offset, forScale: Float): Offset {
                             val maxOffsetX = (containerWidth * (forScale - 1f)) / 2f
                             val maxOffsetY = (containerHeight * (forScale - 1f)) / 2f
                             return Offset(value.x.coerceIn(-maxOffsetX, maxOffsetX), value.y.coerceIn(-maxOffsetY, maxOffsetY))
                         }
+                        fun zoomTo(target: Float, at: Offset) {
+                            if (target <= 1.001f) {
+                                scale = 1f
+                                offset = Offset.Zero
+                                return
+                            }
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            // Photo point under the finger stays there: at - center = point * scale + offset
+                            val point = (at - center - offset) / scale
+                            scale = target
+                            offset = clampOffset(at - center - point * target, target)
+                        }
+                        var lastTapAt = 0L
+                        var lastTapPosition = Offset.Zero
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val slop = viewConfiguration.touchSlop
@@ -2906,17 +2917,20 @@ private fun FullscreenPhotoPage(
                             } while (event.changes.any { it.pressed })
 
                             if (!moved && !multiTouch) {
-                                if (scale > 1.05f) {
-                                    scale = 1f
-                                    offset = Offset.Zero
-                                } else {
-                                    scale = targetScale
-                                    val diff = Offset(
-                                        (size.width / 2f - down.position.x) * (targetScale - 1f),
-                                        (size.height / 2f - down.position.y) * (targetScale - 1f)
-                                    )
-                                    offset = clampOffset(diff, targetScale)
+                                val now = down.uptimeMillis
+                                val isSecondTap = now - lastTapAt < viewConfiguration.doubleTapTimeoutMillis &&
+                                    (down.position - lastTapPosition).getDistance() < viewConfiguration.touchSlop * 4
+                                lastTapAt = if (isSecondTap) 0L else now
+                                lastTapPosition = down.position
+                                val target = when {
+                                    isSecondTap -> scale200
+                                    scale < scale100 - 0.01f -> scale100
+                                    scale < scale200 - 0.01f -> scale200
+                                    else -> 1f
                                 }
+                                zoomTo(target, down.position)
+                            } else {
+                                lastTapAt = 0L
                             }
                         }
                     }
@@ -2934,6 +2948,29 @@ private fun FullscreenPhotoPage(
                 fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace
             )
+        }
+
+        // Current zoom: 100 % = one photo pixel per screen pixel
+        if (fitScale > 0f) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(16.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(RawDarkBackground.copy(alpha = 0.75f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Icon(Icons.Default.ZoomIn, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "${(scale * fitScale * 100f).roundToInt()} %",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
         }
     }
 }
