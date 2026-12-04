@@ -5,6 +5,7 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 ## [Unreleased]
 
 - The viewer shows a photo at once after the shot (the viewfinder image from that moment) and swaps in the full DNG preview when it is ready.
+- The full-resolution preview of a photo is ready in about half a second instead of four: the app now develops its DNG files itself (Android's decoder remains as a fallback).
 
 ## [0.12.0] - 2026-12-04
 

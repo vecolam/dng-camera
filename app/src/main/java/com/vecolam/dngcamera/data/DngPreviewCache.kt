@@ -53,8 +53,28 @@ object DngPreviewCache {
     private fun fileFor(context: Context, result: DngSaveResult): File =
         File(dir(context), "${result.uri.toString().hashCode()}_${result.orientationDegrees}.jpg")
 
-    /** Full DNG decode, rotated by the photo's orientation. */
+    /** Full-resolution preview: our own fast development, Android's DNG decoder if that can't read the file. */
     fun decodeFull(context: Context, result: DngSaveResult): Bitmap? {
+        val uri = result.uri ?: return null
+        val started = System.currentTimeMillis()
+        try {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+            val size = DngDeveloper.outputSize(bytes)
+            if (size != null) {
+                val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+                val lock = Any()
+                DngDeveloper.develop(bytes) { y, row -> synchronized(lock) { bitmap.setPixels(row, 0, row.size, 0, y, row.size, 1) } }
+                CameraDiagnostics.log("PREVIEW_DEVELOP", "${result.fileName}: developed ${size.width}x${size.height} in ${System.currentTimeMillis() - started} ms")
+                return bitmap
+            }
+            CameraDiagnostics.log("PREVIEW_DEVELOP", "${result.fileName}: not readable here, using Android's decoder")
+        } catch (e: Throwable) {
+            CameraDiagnostics.log("PREVIEW_DEVELOP", "${result.fileName}: own development failed (${e.message}), using Android's decoder")
+        }
+        return decodeWithAndroid(context, result)
+    }
+
+    private fun decodeWithAndroid(context: Context, result: DngSaveResult): Bitmap? {
         val uri = result.uri ?: return null
         val targetDegrees = result.orientationDegrees
         val rawBmp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
