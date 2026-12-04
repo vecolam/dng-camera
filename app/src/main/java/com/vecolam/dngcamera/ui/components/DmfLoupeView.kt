@@ -97,6 +97,10 @@ fun DmfLoupeView(
     lensFocusDiopters: Float? = null,
     /** Closest focus of the lens as a real distance (own calibration first); 0 = fixed focus, no scale. */
     closestFocusRealDpt: Float = 0f,
+    /** The app is matching manual focus to autofocus: the ring doesn't move the lens meanwhile. */
+    isFocusMatching: Boolean = false,
+    /** Current manual focus distance of the controller (the ring continues from it after matching). */
+    readFocusDistance: () -> Float = { initialFocusDistance },
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -110,6 +114,10 @@ fun DmfLoupeView(
     val currentOnTapRefocus by rememberUpdatedState(onTapRefocus)
     val currentOnLongPressLock by rememberUpdatedState(onLongPressLock)
     val currentEquivalentMm by rememberUpdatedState(equivalentMm)
+    val currentIsFocusMatching by rememberUpdatedState(isFocusMatching)
+    val currentReadFocusDistance by rememberUpdatedState(readFocusDistance)
+    // After matching the lens is elsewhere than the ring last set it: re-read before the next step
+    var needsDistanceSync by remember { mutableStateOf(false) }
 
     // The loupe window and its touch area grow together (originally 180 and 220 dp)
     val visualSize = loupeSize
@@ -187,6 +195,7 @@ fun DmfLoupeView(
                         if (dist > touchRadiusPx * 0.35f) {
                             lastAngle = atan2(dy, dx)
                             isTurningRing = true
+                            currentDistanceDiopters = currentReadFocusDistance()
                         }
                     },
                     onDragEnd = {
@@ -210,6 +219,17 @@ fun DmfLoupeView(
 
                             if (deltaAngle > PI) deltaAngle -= (2 * PI).toFloat()
                             if (deltaAngle < -PI) deltaAngle += (2 * PI).toFloat()
+
+                            if (currentIsFocusMatching) {
+                                // The finger may keep turning, the lens is not moved until matching ends
+                                lastAngle = currentAngle
+                                needsDistanceSync = true
+                                return@detectDragGestures
+                            }
+                            if (needsDistanceSync) {
+                                currentDistanceDiopters = currentReadFocusDistance()
+                                needsDistanceSync = false
+                            }
 
                             if (abs(deltaAngle) in 0.015f..0.8f) {
                                 val diopterStep = (deltaAngle / (PI / 6f).toFloat()) * CameraUtils.MANUAL_FOCUS_STEP_DPT *

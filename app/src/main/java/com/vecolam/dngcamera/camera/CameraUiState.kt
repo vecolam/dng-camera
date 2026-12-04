@@ -153,6 +153,8 @@ data class CameraUiState(
     /** Real lens position (phone diopters) for the loupe indicator; changes in steps >= 0.01 dpt. */
     val lensFocusDiopters: Float? = null,
     val focusRingState: FocusRingState = FocusRingState.SEARCHING,
+    /** Manual focus is being matched to the loupe autofocus by the image: the ring waits. */
+    val isFocusMatching: Boolean = false,
     /** Progress of an AEB or Focus bracketing series ("2/3"), null outside a series. */
     val seriesProgress: String? = null,
     val errorMessage: String? = null,

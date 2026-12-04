@@ -1593,6 +1593,8 @@ private fun ViewfinderSurface(
                     equivalentMm = uiState.selectedLens?.equivalentMm ?: 24f,
                     distanceCalibration = uiState.selectedLens?.distanceCalibration.orEmpty(),
                     lensFocusDiopters = uiState.lensFocusDiopters,
+                    isFocusMatching = uiState.isFocusMatching,
+                    readFocusDistance = { viewModel.controller.getLastFocusDistance() },
                     closestFocusRealDpt = if (viewModel.controller.getMaxFocusDistance() > 0f) {
                         uiState.selectedLens?.let { LensConfig.closeFocusDiopters(it.closeFocusCm, it.sensorMinFocusDpt) } ?: 0f
                     } else 0f,
