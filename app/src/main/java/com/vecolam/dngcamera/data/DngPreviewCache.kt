@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -99,16 +100,44 @@ object DngPreviewCache {
         return rotated
     }
 
-    /** Preview from the cache; if the background is preparing it right now, waits a moment so the DNG isn't decoded twice. */
-    suspend fun loadCached(context: Context, result: DngSaveResult): Bitmap? {
+    private val developLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * The preview file of a photo: waits for the background worker if it is making it right now, otherwise
+     * develops it here. One at a time, so that neighbouring viewer pages don't develop several DNGs at once.
+     */
+    suspend fun ensureCached(context: Context, result: DngSaveResult): File? {
         val file = fileFor(context, result)
         val started = System.currentTimeMillis()
         while (decodingFile == file && System.currentTimeMillis() - started < WAIT_FOR_WORKER_MS) {
             delay(50)
         }
-        if (!file.exists()) return null
-        return BitmapFactory.decodeFile(file.absolutePath)
+        if (file.exists()) return file
+        return developLock.withLock {
+            if (!file.exists()) {
+                val bitmap = decodeFull(context, result) ?: return@withLock null
+                store(context, result, bitmap)
+                bitmap.recycle()
+            }
+            if (file.exists()) file else null
+        }
     }
+
+    fun imageSize(file: File): android.util.Size? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, options)
+        return if (options.outWidth > 0 && options.outHeight > 0) android.util.Size(options.outWidth, options.outHeight) else null
+    }
+
+    /** Decodes at the largest power-of-two reduction that still covers [target] (fast, small in memory). */
+    fun decodeSampled(file: File, size: android.util.Size, target: android.util.Size): Bitmap? {
+        var sample = 1
+        while (size.width / (sample * 2) >= minOf(target.width, target.height) &&
+            size.height / (sample * 2) >= minOf(target.width, target.height)) sample *= 2
+        return BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+
+    fun decodeFile(file: File): Bitmap? = BitmapFactory.decodeFile(file.absolutePath)
 
     fun store(context: Context, result: DngSaveResult, bitmap: Bitmap) {
         val file = fileFor(context, result)
@@ -175,7 +204,6 @@ object DngPreviewCache {
     /** Deletes all previews (app start and close). */
     fun clear(context: Context) {
         synchronized(queue) { queue.clear() }
-        QuickPreviews.clear()
         CoroutineScope(Dispatchers.IO).launch {
             dir(context.applicationContext).listFiles()?.forEach { it.delete() }
         }

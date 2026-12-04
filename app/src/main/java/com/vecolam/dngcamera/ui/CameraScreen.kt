@@ -1425,26 +1425,6 @@ private fun ViewfinderSurface(
             return crop
         }
 
-        // Viewfinder image for the viewer, shown until the DNG preview is ready. The view is upright on the
-        // screen; turned by the device rotation plus the display rotation it is upright like the photo.
-        DisposableEffect(boundTextureView) {
-            viewModel.controller.viewfinderSnapshotProvider = provider@{ deviceRotation ->
-                val tv = boundTextureView ?: return@provider null
-                if (!tv.isAvailable) return@provider null
-                val rawBmp = tv.bitmap ?: return@provider null
-                val matrix = Matrix()
-                tv.getTransform(matrix)
-                @Suppress("DEPRECATION")
-                val displayRotation = (tv.context.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.rotation * 90
-                val extra = (deviceRotation + displayRotation) % 360
-                if (extra != 0) matrix.postRotate(extra.toFloat())
-                if (matrix.isIdentity) rawBmp else Bitmap.createBitmap(rawBmp, 0, 0, rawBmp.width, rawBmp.height, matrix, true).also {
-                    if (it != rawBmp) rawBmp.recycle()
-                }
-            }
-            onDispose { viewModel.controller.viewfinderSnapshotProvider = null }
-        }
-
         // Live feed for the loupe tied to the real rotation and the moved center
         LaunchedEffect(isDmfOpen, effectiveLoupePoint, loupeCropPx) {
             while (isDmfOpen) {
@@ -2681,6 +2661,8 @@ private fun FullscreenPhotoViewer(
             state = pagerState,
             userScrollEnabled = !isZoomed,
             key = { photos[it].uri.toString() },
+            // Neighbours load in advance (screen-sized images), so swiping shows no empty page
+            beyondViewportPageCount = 1,
             modifier = Modifier.fillMaxSize()
         ) { page ->
             FullscreenPhotoPage(
@@ -2804,32 +2786,38 @@ private fun FullscreenPhotoPage(
     onFileMissing: () -> Unit
 ) {
     val context = LocalContext.current
-    // At once the viewfinder image from the moment of the shot (if there is one), then the real DNG preview
-    var fullBitmap by remember(photo.uri) { mutableStateOf<Bitmap?>(com.vecolam.dngcamera.data.QuickPreviews.get(photo.uri?.toString())) }
+    // Screen-sized image for the normal view; full resolution only while zoomed (a 12 MP bitmap takes 48 MB)
+    var fitBitmap by remember(photo.uri) { mutableStateOf<Bitmap?>(null) }
+    var fullBitmap by remember(photo.uri) { mutableStateOf<Bitmap?>(null) }
+    var imageSize by remember(photo.uri) { mutableStateOf<android.util.Size?>(null) }
+    var previewFile by remember(photo.uri) { mutableStateOf<java.io.File?>(null) }
     var isMissing by remember(photo.uri) { mutableStateOf(false) }
+    val screenSize = with(androidx.compose.ui.platform.LocalConfiguration.current) {
+        val density = context.resources.displayMetrics.density
+        android.util.Size((screenWidthDp * density).toInt(), (screenHeightDp * density).toInt())
+    }
 
-    // First a quick preview from the cache, otherwise a full DNG decode (and saving it for the next opening)
+    // The developed preview (cached JPEG, made from the DNG if missing), decoded at screen size
     LaunchedEffect(photo.uri) {
         withContext(Dispatchers.IO) {
             val startTotal = System.currentTimeMillis()
             try {
-                val cached = DngPreviewCache.loadCached(context, photo)
-                val bitmap = cached ?: DngPreviewCache.decodeFull(context, photo)
+                val file = DngPreviewCache.ensureCached(context, photo)
+                val size = file?.let { DngPreviewCache.imageSize(it) }
+                val bitmap = if (file != null && size != null) DngPreviewCache.decodeSampled(file, size, screenSize) else null
                 if (bitmap != null) {
-                    CameraDiagnostics.log(
-                        "PREVIEW_BENCHMARK",
-                        "Preview loaded (${if (cached != null) "cache" else "DNG"}): ${System.currentTimeMillis() - startTotal} ms | size=${bitmap.width}x${bitmap.height}"
-                    )
-                    fullBitmap = bitmap
-                    if (cached == null) DngPreviewCache.store(context, photo, bitmap)
+                    CameraDiagnostics.log("PREVIEW_BENCHMARK", "Preview shown: ${System.currentTimeMillis() - startTotal} ms | ${bitmap.width}x${bitmap.height} of ${size!!.width}x${size.height}")
+                    previewFile = file
+                    imageSize = size
+                    fitBitmap = bitmap
                 } else {
                     withContext(Dispatchers.Main) {
                         isMissing = true
                         onFileMissing()
                     }
                 }
-            } catch (e: Exception) {
-                Log.e("FullscreenViewer", "Failed to load the full preview", e)
+            } catch (e: Throwable) {
+                Log.e("FullscreenViewer", "Failed to load the preview", e)
                 CameraDiagnostics.log("PREVIEW_ERROR", "Failed to load preview: ${e.message}")
                 withContext(Dispatchers.Main) {
                     isMissing = true
@@ -2847,8 +2835,8 @@ private fun FullscreenPhotoPage(
         val containerHeight = constraints.maxHeight.toFloat()
 
         // 100% native scale: 1 sensor pixel = exactly 1 display pixel (pure sharpness)
-        val fullResolutionScale = remember(fullBitmap, containerWidth, containerHeight) {
-            val bmp = fullBitmap
+        val fullResolutionScale = remember(imageSize, containerWidth, containerHeight) {
+            val bmp = imageSize
             if (bmp != null && containerWidth > 0f && containerHeight > 0f) {
                 val scaleX = containerWidth / bmp.width.toFloat()
                 val scaleY = containerHeight / bmp.height.toFloat()
@@ -2869,9 +2857,22 @@ private fun FullscreenPhotoPage(
 
         LaunchedEffect(isZoomed) { onZoomChanged(isZoomed) }
 
-        if (fullBitmap != null) {
+        // Full resolution while zoomed in; released when zooming back out
+        LaunchedEffect(isZoomed, previewFile) {
+            val file = previewFile
+            if (isZoomed && file != null && fullBitmap == null) {
+                fullBitmap = withContext(Dispatchers.IO) {
+                    try { DngPreviewCache.decodeFile(file) } catch (e: Throwable) { null }
+                }
+            } else if (!isZoomed) {
+                fullBitmap = null
+            }
+        }
+
+        val shownBitmap = fullBitmap ?: fitBitmap
+        if (shownBitmap != null) {
             Image(
-                bitmap = fullBitmap!!.asImageBitmap(),
+                bitmap = shownBitmap.asImageBitmap(),
                 contentDescription = stringResource(R.string.viewer_fullscreen_desc),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
