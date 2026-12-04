@@ -74,6 +74,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/** Outer part of the loupe window's radius that belongs to the focus ring (a tap there does not refocus). */
+private const val RING_BAND_SHARE = 0.33f
+
 @Composable
 fun DmfLoupeView(
     focusPoint: Offset,
@@ -243,6 +246,11 @@ fun DmfLoupeView(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val startPos = down.position
+                        // The ring ticks sit on the window's edge: a short touch there is a start of turning the ring,
+                        // never a refocus (an unwanted autofocus search would move the lens away from the set focus)
+                        val windowRadius = size.width / 2f
+                        val onRing = (startPos - Offset(windowRadius, size.height / 2f)).getDistance() >
+                            windowRadius * (1f - RING_BAND_SHARE)
                         val startTime = System.currentTimeMillis()
                         val longPressTimeout = viewConfiguration.longPressTimeoutMillis
                         var isLongPressMode = false
@@ -276,9 +284,9 @@ fun DmfLoupeView(
 
                             if (!change.pressed && change.previousPressed) {
                                 if (!isLongPressMode && (System.currentTimeMillis() - startTime) < longPressTimeout) {
-                                    // It was a clean short tap in the loupe -> refocus at the loupe center
+                                    // It was a clean short tap inside the loupe -> refocus at the loupe center
                                     change.consume()
-                                    currentOnTapRefocus?.invoke()
+                                    if (!onRing) currentOnTapRefocus?.invoke()
                                 } else if (isLongPressMode && !movedLoupe) {
                                     // Hold without moving: lock focus, exposure and white balance like outside the loupe
                                     change.consume()
