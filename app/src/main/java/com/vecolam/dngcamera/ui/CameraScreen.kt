@@ -2958,13 +2958,25 @@ private fun FullscreenPhotoPage(
             )
         }
 
-        // Current zoom: 100 % = one photo pixel per screen pixel
+        // Current zoom: 100 % = one photo pixel per screen pixel. The readout and the space around it are a button
+        // stepping the zoom like a tap on the photo, but into the photo's center (the corner rarely holds the photo).
         if (fitScale > 0f) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        scale = when {
+                            scale < scale100 - 0.01f -> scale100
+                            scale < scale200 - 0.01f -> scale200
+                            else -> 1f
+                        }
+                        offset = Offset.Zero
+                    }
                     .padding(16.dp)
                     .clip(RoundedCornerShape(50))
                     .background(RawDarkBackground.copy(alpha = 0.75f))
