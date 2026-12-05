@@ -1388,8 +1388,8 @@ private fun ViewfinderSurface(
         val viewWidthInt = targetWidthPx.toInt()
         val viewHeightInt = targetHeightPx.toInt()
 
-        val showLowLightShortcut = rememberLowLightShortcut(uiState, isDmfOpen)
-        val showShakeWarning = rememberShakeWarning(uiState, isDmfOpen)
+        val showLowLightShortcut = rememberLowLightShortcut(uiState)
+        val showShakeWarning = rememberShakeWarning(uiState)
 
         val activeFocusPoint = uiState.focusPoint ?: Offset(viewWidthInt / 2f, viewHeightInt / 2f)
         // The loupe takes the same share of the viewfinder on every phone (180 dp on the S23), so it is larger on a finer display;
@@ -1608,12 +1608,13 @@ private fun ViewfinderSurface(
                 )
             }
 
-            // Exception to the clean viewfinder: in dim light it must be noticed, and it can be turned off in the settings
+            // Exception to the clean viewfinder: in dim light it must be noticed, and it can be turned off in the settings.
+            // Above the loupe (zIndex 60), so a loupe moved to this corner doesn't hide the warnings.
             LowLightShortcutButton(
                 visible = showLowLightShortcut,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .zIndex(58f)
+                    .zIndex(61f)
             )
             // Below the low-light icon: the time is longer than can be safely held by hand
             ShakeWarningButton(
@@ -1622,7 +1623,7 @@ private fun ViewfinderSurface(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 48.dp)
-                    .zIndex(58f)
+                    .zIndex(61f)
             )
 
             // After a shutter mode change, briefly its name at the bottom of the viewfinder (turned off in settings, Modes tab)
@@ -2170,9 +2171,9 @@ private fun CalibrationPanelFor(
     )
 }
 
-/** In dim light shows the shortcut only after the set time, and never with the loupe open. */
+/** In dim light shows the shortcut only after the set time (also with the loupe open, drawn above it). */
 @Composable
-private fun rememberLowLightShortcut(uiState: CameraUiState, isDmfOpen: Boolean): Boolean {
+private fun rememberLowLightShortcut(uiState: CameraUiState): Boolean {
     // In pure Auto the EV stays around zero, so dim light is recognised by high ISO
     val isSevereUnderExposed = CameraUtils.isLowLightShortcutNeeded(
         isEnabled = uiState.isUnderExposureShortcutEnabled,
@@ -2184,8 +2185,8 @@ private fun rememberLowLightShortcut(uiState: CameraUiState, isDmfOpen: Boolean)
     )
     var isVisible by remember { mutableStateOf(false) }
 
-    LaunchedEffect(isSevereUnderExposed, uiState.underExposureDelaySeconds, isDmfOpen) {
-        if (isSevereUnderExposed && !isDmfOpen) {
+    LaunchedEffect(isSevereUnderExposed, uiState.underExposureDelaySeconds) {
+        if (isSevereUnderExposed) {
             delay(uiState.underExposureDelaySeconds * 1000L)
             isVisible = true
         } else {
@@ -2200,14 +2201,14 @@ private fun rememberLowLightShortcut(uiState: CameraUiState, isDmfOpen: Boolean)
  * is taken into account only with the option enabled in the settings. Shown after a short moment so it doesn't flicker.
  */
 @Composable
-private fun rememberShakeWarning(uiState: CameraUiState, isDmfOpen: Boolean): Boolean {
+private fun rememberShakeWarning(uiState: CameraUiState): Boolean {
     val settings = uiState.shakeWarning
     val lens = uiState.selectedLens
     val isFixedTime = uiState.manualExposureTimeNs != null || uiState.isAeLocked
     val shotNs = uiState.manualExposureTimeNs ?: uiState.exposureTimeNs
     val safeNs = lens?.let { CameraUtils.safeHandheldNs(it.equivalentMm, it.hasOis, settings.toleranceHalfStops) } ?: 0L
     val tooLong = settings.enabled && safeNs > 0L && shotNs != null && shotNs > safeNs * 105 / 100 &&
-        (!isFixedTime || settings.includeManual) && !isDmfOpen && uiState.distanceCalibration == null
+        (!isFixedTime || settings.includeManual) && uiState.distanceCalibration == null
     var isVisible by remember { mutableStateOf(false) }
     LaunchedEffect(tooLong) {
         if (tooLong) {

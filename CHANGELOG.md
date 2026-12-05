@@ -9,6 +9,7 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 - Tapping the zoom readout at the bottom right of the viewer (or right next to it) steps the zoom into the center of the photo instead of the empty corner.
 - Touching the focus ring of the 1:1 loupe no longer starts a new autofocus search that threw the focus off; only a tap inside the loupe refocuses.
 - Loupe focus up close: after a tap the app quickly checks the focus by the loupe image (it searches only when manual focus would be blurred there), so turning the ring or taking the shot no longer jumps to a blurred image; when autofocus stops at its declared closest focus, the app keeps searching closer up to the lens limit. The app remembers per lens where manual focus matches autofocus, so the check is usually quick.
+- The low-light and camera-shake badges stay visible while the 1:1 loupe is open, drawn above the loupe.
 - Distance calibration fits small screens: the buttons are always visible, and the measured distance is typed in a small window above the keyboard; the viewfinder no longer moves down after the keyboard closes (Android 10).
 - The full-resolution preview of a photo is ready in about half a second instead of four: the app now develops its DNG files itself (Android's decoder remains as a fallback).
 
