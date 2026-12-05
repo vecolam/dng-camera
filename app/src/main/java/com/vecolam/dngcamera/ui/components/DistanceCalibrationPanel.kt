@@ -5,6 +5,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -27,11 +36,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
@@ -63,16 +77,21 @@ fun DistanceCalibrationPanel(
         }
     }
 
-    Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (session.isSummary) {
-            CalibrationSummary(session, onCancel, onRedo, onFinish)
-        } else {
-            CalibrationStep(session, reportedDpt, onSavePoint, onSkip, onCancel)
+    BoxWithConstraints(modifier = modifier) {
+        // The side panel in landscape is narrow: the two values go below each other there
+        val isNarrow = maxWidth < NARROW_PANEL_WIDTH
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (session.isSummary) {
+                CalibrationSummary(session, onCancel, onRedo, onFinish)
+            } else {
+                CalibrationStep(session, reportedDpt, isNarrow, onSavePoint, onSkip, onCancel)
+            }
         }
     }
 }
@@ -81,6 +100,7 @@ fun DistanceCalibrationPanel(
 private fun CalibrationStep(
     session: DistanceCalibrationSession,
     reportedDpt: Float?,
+    isNarrow: Boolean,
     onSavePoint: (Float) -> Unit,
     onSkip: () -> Unit,
     onCancel: () -> Unit
@@ -110,6 +130,67 @@ private fun CalibrationStep(
             ),
         color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold
     )
+    var input by remember(session.step) { mutableStateOf(initialCm?.let { formatCalibrationInput(it) } ?: "") }
+    val measuredCm = parseCalibrationCm(input)
+    var isEditingMeasured by remember { mutableStateOf(false) }
+    val phoneSays: @Composable RowScope.() -> Unit = {
+        Text(stringResource(R.string.calibration_phone_says), color = Color.White, fontSize = 12.sp)
+        Text(
+            text = reportedDpt?.let { String.format(Locale.US, "%.2f dpt", it) } ?: "--",
+            color = RawAmber, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+            modifier = Modifier.weight(1f)
+        )
+    }
+    val measured: @Composable RowScope.() -> Unit = {
+        Text(stringResource(R.string.calibration_measured), color = Color.White, fontSize = 12.sp)
+        // A tap opens a small dialog: the system keeps it above the keyboard, the panel itself sits under it
+        val chipShape = RoundedCornerShape(8.dp)
+        Row(
+            modifier = Modifier
+                .heightIn(min = 40.dp)
+                .clip(chipShape)
+                .border(1.dp, Color.White.copy(alpha = 0.35f), chipShape)
+                .clickable { isEditingMeasured = true }
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = measuredCm?.let { formatCalibrationCm(it) } ?: "-- cm",
+                color = Color.White, fontSize = 14.sp, fontFamily = FontFamily.Monospace, maxLines = 1
+            )
+            Icon(Icons.Default.Edit, contentDescription = null, tint = DimText, modifier = Modifier.size(14.dp))
+        }
+    }
+    val rowModifier = Modifier.fillMaxWidth()
+    if (isNarrow) {
+        Row(rowModifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = phoneSays)
+        Row(
+            rowModifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+        ) {
+            Spacer(modifier = Modifier.weight(1f))
+            measured()
+        }
+    } else {
+        Row(rowModifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            phoneSays()
+            measured()
+        }
+    }
+    // Buttons right below the values: they must stay visible in the short area under the viewfinder
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        PanelButton(stringResource(R.string.action_cancel), primary = false, modifier = Modifier.weight(1f), onClick = onCancel)
+        if (session.singleSlot == null) PanelButton(stringResource(R.string.action_skip), primary = false, modifier = Modifier.weight(1f), onClick = onSkip)
+        PanelButton(
+            text = stringResource(R.string.calibration_save_point),
+            primary = true,
+            enabled = measuredCm != null && reportedDpt != null,
+            modifier = Modifier.weight(1.4f),
+            onClick = { measuredCm?.let(onSavePoint) }
+        )
+    }
     Text(
         text = if (target == null) {
             stringResource(R.string.calibration_closest_instruction)
@@ -118,40 +199,46 @@ private fun CalibrationStep(
         },
         color = DimText, fontSize = 11.sp, lineHeight = 15.sp
     )
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.calibration_phone_says), color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-        Text(
-            text = reportedDpt?.let { String.format(Locale.US, "%.2f dpt", it) } ?: "--",
-            color = RawAmber, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace
+    if (isEditingMeasured) {
+        MeasuredDistanceDialog(
+            initial = input,
+            onConfirm = { input = it; isEditingMeasured = false },
+            onDismiss = { isEditingMeasured = false }
         )
     }
-    var input by remember(session.step) { mutableStateOf(initialCm?.let { formatCalibrationInput(it) } ?: "") }
-    val measuredCm = input.replace(',', '.').toFloatOrNull()?.takeIf { it in 1f..10_000f }
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.calibration_measured), color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-        OutlinedTextField(
-            value = input,
-            onValueChange = { value -> input = value.filter { it.isDigit() || it == '.' || it == ',' }.take(6) },
-            singleLine = true,
-            suffix = { Text("cm", color = DimText, fontSize = 12.sp) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            colors = appTextFieldColors(),
-            textStyle = TextStyle(fontSize = 14.sp, fontFamily = FontFamily.Monospace, color = Color.White),
-            modifier = Modifier.width(130.dp).heightIn(min = 52.dp)
-        )
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        PanelButton(stringResource(R.string.action_cancel), primary = false, modifier = Modifier.weight(1f), onClick = onCancel)
-        if (session.singleSlot == null) PanelButton(stringResource(R.string.action_skip), primary = false, modifier = Modifier.weight(1f), onClick = onSkip)
-    }
-    PanelButton(
-        text = stringResource(R.string.calibration_save_point),
-        primary = true,
-        enabled = measuredCm != null && reportedDpt != null,
-        modifier = Modifier.fillMaxWidth(),
-        onClick = { measuredCm?.let(onSavePoint) }
-    )
     session.error?.let { Text(it, color = DangerText, fontSize = 11.sp) }
+}
+
+/** Number entry for the measured distance; the dialog window is moved above the keyboard by the system. */
+@Composable
+private fun MeasuredDistanceDialog(initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+    val focusRequester = remember { FocusRequester() }
+    val valid = parseCalibrationCm(text.text) != null
+    ConfirmDialog(
+        title = stringResource(R.string.calibration_measured),
+        message = stringResource(R.string.calibration_measured_dialog_message),
+        confirmLabel = stringResource(R.string.action_ok),
+        onConfirm = { if (valid) onConfirm(text.text) },
+        onDismiss = onDismiss
+    ) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { value ->
+                val filtered = value.text.filter { it.isDigit() || it == '.' || it == ',' }.take(6)
+                text = if (filtered == value.text) value else TextFieldValue(filtered, TextRange(filtered.length))
+            },
+            singleLine = true,
+            isError = text.text.isNotEmpty() && !valid,
+            suffix = { Text("cm", color = DimText, fontSize = 12.sp) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(text.text) }),
+            colors = appTextFieldColors(),
+            textStyle = TextStyle(fontSize = 16.sp, fontFamily = FontFamily.Monospace, color = Color.White),
+            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
+        )
+    }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 }
 
 @Composable
@@ -232,12 +319,17 @@ private fun PanelButton(
     }
 }
 
+private val NARROW_PANEL_WIDTH = 300.dp
+
 internal fun formatCalibrationCm(cm: Float): String = when {
     cm >= 100f && cm % 100f == 0f -> "${(cm / 100f).toInt()} m"
     cm >= 100f -> String.format(Locale.US, "%.2f m", cm / 100f)
     cm % 1f == 0f -> "${cm.toInt()} cm"
     else -> String.format(Locale.US, "%.1f cm", cm)
 }
+
+private fun parseCalibrationCm(text: String): Float? =
+    text.replace(',', '.').toFloatOrNull()?.takeIf { it in 1f..10_000f }
 
 private fun formatCalibrationInput(cm: Float): String =
     if (cm % 1f == 0f) cm.toInt().toString() else String.format(Locale.US, "%.1f", cm)

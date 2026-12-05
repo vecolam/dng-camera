@@ -278,9 +278,10 @@
     <string name="calibration_closest_word">najbližšie zaostrenie</string>
     <string name="calibration_closest_word_cap">Najbližšie zaostrenie</string>
     <string name="calibration_closest_instruction">Otočte krúžok lupy 1:1 na najbližší bod, ktorý je ešte ostrý, a zmerajte vzdialenosť od objektívu k objektu.</string>
-    <string name="calibration_target_instruction">Položte cieľ %1$s od objektívu. Presuňte nad neho lupu, potom ťuknite do nej alebo otočte krúžok. Ak je skutočná vzdialenosť iná, upravte číslo dole.</string>
+    <string name="calibration_target_instruction">Položte cieľ %1$s od objektívu. Presuňte nad neho lupu, potom ťuknite do nej alebo otočte krúžok. Ak je skutočná vzdialenosť iná, ťuknite na číslo Namerané.</string>
     <string name="calibration_phone_says">Telefón hlási</string>
     <string name="calibration_measured">Namerané</string>
+    <string name="calibration_measured_dialog_message">Vzdialenosť od objektívu k objektu.</string>
     <string name="calibration_save_point">Uložiť bod</string>
     <string name="calibration_summary_title">Kalibrácia · %1$s</string>
     <string name="calibration_summary_real">Skutočné</string>

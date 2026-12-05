@@ -289,9 +289,10 @@
     <string name="calibration_closest_word">closest focus</string>
     <string name="calibration_closest_word_cap">Closest focus</string>
     <string name="calibration_closest_instruction">Turn the 1:1 focus ring to the nearest point that still looks sharp, then measure the distance from the lens to the subject.</string>
-    <string name="calibration_target_instruction">Place a target %1$s from the lens. Drag the loupe over it, then tap inside to focus or turn the ring. Adjust the number below if the actual distance differs.</string>
+    <string name="calibration_target_instruction">Place a target %1$s from the lens. Drag the loupe over it, then tap inside to focus or turn the ring. If the actual distance differs, tap the Measured number.</string>
     <string name="calibration_phone_says">Phone says</string>
     <string name="calibration_measured">Measured</string>
+    <string name="calibration_measured_dialog_message">Distance from the lens to the subject.</string>
     <string name="calibration_save_point">Save point</string>
     <string name="calibration_summary_title">Calibration · %1$s</string>
     <string name="calibration_summary_real">Real</string>

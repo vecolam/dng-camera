@@ -39,6 +39,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.text.style.TextOverflow
@@ -947,7 +949,9 @@ private fun PortraitCameraLayout(
                 presetNameInRow = presetPlacement == PresetStripPlacement.IN_ROW,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    // Top and sides only: safeDrawing also holds the keyboard, which pushed the viewfinder down
+                    // (Android 10 keeps that inset after a dialog with a text field closes)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                     .padding(horizontal = 16.dp, vertical = 4.dp)
             )
             PresetNameStrip(uiState, presetPlacement, onSelectPreset = { viewModel.loadQuickPreset(it) })
