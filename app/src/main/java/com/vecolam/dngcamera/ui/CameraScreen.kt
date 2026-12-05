@@ -1427,6 +1427,8 @@ private fun ViewfinderSurface(
         }
 
         // Live feed for the loupe tied to the real rotation and the moved center
+        // While the app matches manual focus to autofocus, every frame is measured (the search waits for them)
+        val isFocusMatchingNow by rememberUpdatedState(uiState.isFocusMatching)
         LaunchedEffect(isDmfOpen, effectiveLoupePoint, loupeCropPx) {
             while (isDmfOpen) {
                 try {
@@ -1435,7 +1437,7 @@ private fun ViewfinderSurface(
                         LoupeSharpness.measure(crop)?.let { viewModel.controller.reportFocusSharpness(it) }
                     }
                 } catch (_: Exception) {}
-                delay(40)
+                delay(if (isFocusMatchingNow) 5L else 40L)
             }
         }
 

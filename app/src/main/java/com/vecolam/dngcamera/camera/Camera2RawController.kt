@@ -121,19 +121,20 @@ class Camera2RawController(
         private const val MATCH_REFERENCE_WINDOW_MS = 300L
         private const val MATCH_LENS_SETTLE_TIMEOUT_MS = 450L
         /** A new request takes a few frames to reach the sensor and the lens. */
-        private const val MATCH_MIN_SETTLE_MS = 100L
+        private const val MATCH_MIN_SETTLE_MS = 70L
         private const val MATCH_FRAME_LAG_MS = 70L
         /** Manual focus counts as matching autofocus from this share of its sharpness. */
         private const val MATCH_OK_SHARE = 0.85f
         /** After a clear peak, a drop below this share of it ends the search in that direction. */
         private const val MATCH_PAST_PEAK_SHARE = 0.7f
-        /** Search step for a 24 mm lens; longer lenses have a narrower sharp zone and get a smaller one. */
-        private const val MATCH_STEP_DPT = 0.5f
-        private const val MATCH_MIN_STEP_DPT = 0.2f
+        /** Coarse search step for a 24 mm lens; longer lenses have a narrower sharp zone and get a smaller one. */
+        private const val MATCH_COARSE_STEP_DPT = 1.0f
+        private const val MATCH_MIN_COARSE_STEP_DPT = 0.4f
         private const val MATCH_FAR_RANGE_DPT = 1.5f
         /** A probe counts as a gain only above this share of the best so far (frame noise is a few percent). */
         private const val MATCH_GAIN_SHARE = 1.05f
-        private const val MATCH_STEPS_WITHOUT_GAIN = 3
+        private const val MATCH_STEPS_WITHOUT_GAIN = 2
+        private const val MATCH_LEARN_MAX_SHARE = 1.2f
         /**
          * How close to the closest focus limit a focus is no longer confirmed. The lens often stops a bit before the
          * calibrated limit (Honor 1x: limit 14.3 dpt, lens end 14.0 dpt), so the margin is a share of the limit.
@@ -236,6 +237,7 @@ class Camera2RawController(
     @Volatile private var afScanSeen = false
     /** Sharpness of the loupe center during a focus search from the loupe (samples come from the UI). */
     private val loupeFocusCheck = LoupeFocusCheck()
+    private val focusMatchMemory = FocusMatchMemory(context)
     // Diagnostics: after a tap, log which focus area the phone really used and how it ended
     @Volatile private var afResultLogPending = false
     private var mainEquivalentMm = 0f
@@ -2258,6 +2260,8 @@ class Camera2RawController(
                 val afRingState = verifiedFocusState("loupe")
                 // The lens is handed over to manual focus at once, at the position matching autofocus in the image:
                 // the ring and the shot then start from where autofocus really was (see matchManualFocusToAutofocus)
+                // Green: one quick check that manual focus is as sharp there (the shot is taken in manual focus);
+                // a search only if it is not. Red or white: the app searches by the loupe image itself.
                 val ringState = matchManualFocusToAutofocus(afRingState) ?: run {
                     holdFocusForLoupe()
                     afRingState
@@ -2672,34 +2676,43 @@ class Camera2RawController(
                 builder.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_CANCEL)
                 session.capture(builder.build(), null, backgroundHandler)
             } catch (_: Exception) {}
-            val atReported = probeManualSharpness(reported)
-            if (atReported == null) {
-                lastFocusDistance = reported
-                return afRingState
-            }
             val limit = maxOf(getMaxFocusDistance(), reported)
             // Autofocus searches only down to the closest focus the phone declares (S23 1x: 10 dpt) and stops there
             // even when the subject is closer; manual focus goes further (up to the lens limit from the calibration).
             // There the app continues the search itself by the loupe image.
-            val sensorMin = currentCharacteristics?.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
-            val atAfRangeEnd = sensorMin > 0f && reported >= sensorMin - 0.05f && limit > reported + 0.1f
-            if (atReported >= reference * MATCH_OK_SHARE && !atAfRangeEnd) {
-                lastFocusDistance = reported
-                CameraDiagnostics.log("FOCUS_MATCH", "[camera ${cameraDevice?.id}] manual focus at the reported $reported dpt matches autofocus " +
-                    "(sharpness ${fmt4(atReported)} vs ${fmt4(reference)})")
+            val atAfRangeEnd = isAtAutofocusRangeEnd(reported) && limit > reported + 0.1f
+            // The manual position learned for this autofocus distance (none at the range end: the report says nothing there)
+            val lensKey = _uiState.value.selectedLens?.uniqueKey
+            val predicted = if (atAfRangeEnd || lensKey == null) null else focusMatchMemory.predict(lensKey, reported)?.coerceIn(0f, limit)
+            val start = predicted ?: reported
+            val atStart = probeManualSharpness(start)
+            if (atStart == null) {
+                lastFocusDistance = start
+                return afRingState
+            }
+            if (atStart >= reference * MATCH_OK_SHARE && !atAfRangeEnd) {
+                lastFocusDistance = start
+                CameraDiagnostics.log("FOCUS_MATCH", "[camera ${cameraDevice?.id}] manual focus at ${if (predicted != null) "the learned $start dpt" else "the reported"} " +
+                    "for the reported $reported dpt matches autofocus (sharpness ${fmt4(atStart)} vs ${fmt4(reference)}) in ${System.currentTimeMillis() - startedAt} ms")
                 return afRingState
             }
             _uiState.update { it.copy(focusRingState = FocusRingState.SEARCHING) }
-            val step = (MATCH_STEP_DPT * sqrt(24f / (_uiState.value.selectedLens?.equivalentMm ?: 24f).coerceAtLeast(12f)))
-                .coerceIn(MATCH_MIN_STEP_DPT, MATCH_STEP_DPT)
-            var best = reported
-            var bestSharpness: Float = atReported
-            var lastProbed = reported
+            // Coarse steps first, then two halvings around the best one: fewer lens stops than an even fine scan
+            val coarseStep = (MATCH_COARSE_STEP_DPT * sqrt(24f / (_uiState.value.selectedLens?.equivalentMm ?: 24f).coerceAtLeast(12f)))
+                .coerceIn(MATCH_MIN_COARSE_STEP_DPT, MATCH_COARSE_STEP_DPT)
+            var best = start
+            var bestSharpness: Float = atStart
+            var lastProbed = start
+            var probes = 1
+            suspend fun probe(d: Float): Float? {
+                probes++
+                lastProbed = d
+                return probeManualSharpness(d)
+            }
             suspend fun scan(positions: List<Float>) {
                 var withoutGain = 0
                 for (d in positions) {
-                    val s = probeManualSharpness(d) ?: return
-                    lastProbed = d
+                    val s = probe(d) ?: return
                     if (s > bestSharpness * MATCH_GAIN_SHARE) {
                         if (s > bestSharpness) {
                             best = d
@@ -2719,13 +2732,25 @@ class Camera2RawController(
                     }
                 }
             }
-            scan(stepsBetween(reported, limit, step))
+            scan(stepsBetween(start, limit, coarseStep))
             if (bestSharpness < reference * MATCH_OK_SHARE) {
-                scan(stepsBetween(reported, maxOf(0f, reported - MATCH_FAR_RANGE_DPT), step))
+                scan(stepsBetween(start, maxOf(0f, start - MATCH_FAR_RANGE_DPT), coarseStep))
             }
-            // Half a step on both sides of the best one
-            scan(listOf(best - step / 2f, best + step / 2f).filter { it in 0f..limit })
-            if (lastProbed != best) probeManualSharpness(best)
+            var fineStep = coarseStep / 2f
+            repeat(2) {
+                val center = best
+                for (d in listOf(center - fineStep, center + fineStep)) {
+                    if (d !in 0f..limit) continue
+                    val s = probe(d) ?: break
+                    if (s > bestSharpness) {
+                        best = d
+                        bestSharpness = s
+                    }
+                }
+                fineStep /= 2f
+            }
+            // The lens goes to the best position; it was already measured, no need to wait
+            if (lastProbed != best) applyManualLens(best)
             lastFocusDistance = best
             val matched = bestSharpness >= reference * MATCH_OK_SHARE
             // Still getting sharper at the limit: the subject is closer than the lens can focus
@@ -2733,22 +2758,43 @@ class Camera2RawController(
             CameraDiagnostics.log(
                 "FOCUS_MATCH",
                 "[camera ${cameraDevice?.id}] autofocus reported $reported dpt (sharpness ${fmt4(reference)})" +
-                    "${if (atAfRangeEnd) " at the end of its range" else ""}, manual there ${fmt4(atReported)}; " +
-                    "best manual $best dpt (${fmt4(bestSharpness)}) in ${System.currentTimeMillis() - startedAt} ms" +
+                    "${if (atAfRangeEnd) " at the end of its range" else ""}, manual at ${if (predicted != null) "the learned " else ""}$start dpt ${fmt4(atStart)}; " +
+                    "best manual $best dpt (${fmt4(bestSharpness)}) in ${System.currentTimeMillis() - startedAt} ms, " +
+                    "$probes lens stops, a frame measured every ${sharpnessIntervalMs()} ms" +
                     (if (!matched) ", not reached" else if (stillRisingAtLimit) ", still sharper at the limit" else "")
             )
+            // Learned only from a clean case: a green autofocus inside the lens range whose sharpness manual focus
+            // reached, not exceeded (then the best position is a better focus, not the autofocus position).
+            // An autofocus beyond the closest focus limit taught a 2 dpt error once.
+            if (afRingState == FocusRingState.FOCUSED && matched && !stillRisingAtLimit && !atAfRangeEnd &&
+                !isAtClosestFocusLimit(reported) && bestSharpness <= reference * MATCH_LEARN_MAX_SHARE && lensKey != null
+            ) {
+                focusMatchMemory.learn(lensKey, reported, best)
+            }
             return when {
                 stillRisingAtLimit -> FocusRingState.FAILED
-                // Found closer than autofocus could go: a peak of the loupe image itself
-                matched && atAfRangeEnd && best > reported + 0.01f -> FocusRingState.FOCUSED
-                matched -> afRingState
                 // Manual focus can't get as sharp as autofocus (S23: autofocus reaches closer than manual focus)
-                else -> FocusRingState.FAILED
+                !matched -> FocusRingState.FAILED
+                // Sharper than autofocus got: the peak of the loupe image itself
+                bestSharpness > reference * MATCH_GAIN_SHARE -> FocusRingState.FOCUSED
+                else -> afRingState
             }
         } finally {
             isMatchingFocus = false
             _uiState.update { it.copy(isFocusMatching = false) }
         }
+    }
+
+    /** Autofocus stopped at the closest focus the phone declares: its report says only "this close or closer". */
+    private fun isAtAutofocusRangeEnd(reported: Float): Boolean {
+        val sensorMin = currentCharacteristics?.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
+        return sensorMin > 0f && abs(reported - sensorMin) < 0.05f
+    }
+
+    /** Average time between the last loupe sharpness measurements (for the diagnostic log). */
+    private fun sharpnessIntervalMs(): Long {
+        val times = synchronized(recentSharpness) { recentSharpness.takeLast(10).map { it.first } }
+        return if (times.size < 2) 0L else (times.last() - times.first()) / (times.size - 1)
     }
 
     /** Positions from [from] (excluded) towards [to] (included) by [step]. */
