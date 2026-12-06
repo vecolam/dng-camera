@@ -85,6 +85,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -935,10 +936,13 @@ internal fun ThinCameraSlider(
 ) {
     val haptic = LocalHapticFeedback.current
     var lastHapticBucket by remember { mutableFloatStateOf(value) }
+    // The value is owned by the caller: the state only mirrors it (as the old value-based Slider did)
+    val sliderState = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
+    sliderState.value = value
 
     Slider(
-        value = value,
-        onValueChange = { newVal ->
+        state = sliderState,
+        onValueChange = { newVal: Float ->
             if (stepHapticThreshold > 0f) {
                 val bucket = (newVal / stepHapticThreshold).roundToInt()
                 val lastBucket = (lastHapticBucket / stepHapticThreshold).roundToInt()
@@ -957,13 +961,11 @@ internal fun ThinCameraSlider(
             }
             onValueChange(newVal)
         },
-        valueRange = valueRange,
-        steps = steps,
         onValueChangeFinished = onValueChangeFinished,
         colors = colors,
-        track = { sliderState ->
+        track = { trackState ->
             SliderDefaults.Track(
-                sliderState = sliderState,
+                sliderState = trackState,
                 modifier = Modifier.height(4.dp),
                 colors = colors,
                 drawStopIndicator = null

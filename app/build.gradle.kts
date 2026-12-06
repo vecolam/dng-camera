@@ -12,7 +12,7 @@ val keystoreEnv: Map<String, String> = rootProject.file("keystore.env").takeIf {
 
 android {
   namespace = "com.vecolam.dngcamera"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk { version = release(37) }
 
   defaultConfig {
     applicationId = "com.vecolam.dngcamera"

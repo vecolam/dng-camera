@@ -4,6 +4,7 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 
 ## [Unreleased]
 
+- Updated the libraries the app is built on (Compose, AndroidX, Kotlin, coroutines) to current versions.
 - Swiping through photos in the viewer no longer flashes: the next photos are prepared in advance.
 - Viewer zoom: a tap steps fitted, 100% and 200% into the tapped spot; a magnifier at the bottom right shows the zoom.
 - Tapping the zoom readout at the bottom right of the viewer (or right next to it) steps the zoom into the center of the photo instead of the empty corner.
