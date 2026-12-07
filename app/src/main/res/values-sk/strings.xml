@@ -376,6 +376,9 @@
     <!-- User Guide (Help Tab) -->
     <string name="guide_what_title">Čo DNG Camera robí</string>
     <string name="general_photo_folder_title">Priečinok fotiek</string>
+    <string name="general_file_name_title">Názov súboru</string>
+    <string name="general_file_name_use_model">Model telefónu</string>
+    <string name="help_file_name">Začiatok názvu nových fotiek, predvolene model telefónu. Prázdne pole znamená opäť model. Za ním nasleduje dátum, čas a označenie série (AEB, TL…). Už odfotené fotky si názov nechajú.</string>
     <string name="help_photo_folder">Kam sa ukladajú nové fotky. Oba priečinky ukazujú galérie aj správcovia súborov. Už odfotené fotky zostanú, kde sú.</string>
     <string name="guide_what_body">Ukladá RAW fotky (.dng) z jednej snímky priamo zo snímača, bez skladania viacerých snímok, odšumenia a doostrovania. Fotky sú v %1$s.\n\nDNG nemá pevný vzhľad: farby a kontrast závisia od appky, ktorá ho otvorí, takže tá istá fotka môže vyzerať inak v galérii a v Lightroome.</string>
 

@@ -1,5 +1,6 @@
 package com.vecolam.dngcamera.ui.components
 
+import com.vecolam.dngcamera.data.PhotoFileName
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.SideEffect
@@ -1904,6 +1905,8 @@ private fun ColumnScope.GeneralTab(
 
     Spacer(modifier = Modifier.height(8.dp))
     PhotoFolderCard()
+    Spacer(modifier = Modifier.height(8.dp))
+    PhotoFileNameCard()
 
     Spacer(modifier = Modifier.height(4.dp))
     val feedbackOn = listOf(isControlHapticsEnabled, isFocusRingHapticsEnabled, isShutterSoundEnabled, isShutterFlashScreenEnabled).count { it }
@@ -2118,6 +2121,55 @@ private fun PhotoFolderCard() {
             spread = true
         )
         Spacer(modifier = Modifier.height(6.dp))
+    }
+}
+
+/** Start of the photo file names: the phone model by default, editable. */
+@Composable
+private fun PhotoFileNameCard() {
+    val context = LocalContext.current
+    val modelStart = remember { PhotoFileName.defaultStart() }
+    var text by remember { mutableStateOf(PhotoFileName.customStart(context)) }
+    val start = PhotoFileName.sanitize(text).ifEmpty { modelStart }
+    val example = remember { SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) }
+    SettingsCard(verticalPadding = 10.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.general_file_name_title), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            HelpHint(stringResource(R.string.general_file_name_title), stringResource(HelpTexts.FILE_NAME))
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = text,
+            onValueChange = { value ->
+                text = value.take(PhotoFileName.MAX_START_LENGTH)
+                PhotoFileName.setCustomStart(context, text)
+            },
+            singleLine = true,
+            placeholder = { Text(modelStart, fontSize = 13.sp, color = Color.Gray) },
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, fontFamily = FontFamily.Monospace),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            colors = appTextFieldColors(),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = PhotoFileName.build(start, example),
+                color = DimText, fontSize = 10.sp, fontFamily = FontFamily.Monospace,
+                modifier = Modifier.weight(1f)
+            )
+            if (text.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.general_file_name_use_model),
+                    color = RawAmber, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { text = ""; PhotoFileName.setCustomStart(context, "") }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+            }
+        }
     }
 }
 

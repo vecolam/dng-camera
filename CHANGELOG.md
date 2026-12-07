@@ -4,6 +4,7 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 
 ## [Unreleased]
 
+- Photo names start with the phone model, e.g. SM-S911B-dngcam-20261207_143012.dng; the start can be changed in Settings > General > File name.
 - Updated the libraries the app is built on (Compose, AndroidX, Kotlin, coroutines) to current versions.
 - Swiping through photos in the viewer no longer flashes: the next photos are prepared in advance.
 - Viewer zoom: a tap steps fitted, 100% and 200% into the tapped spot; a magnifier at the bottom right shows the zoom.

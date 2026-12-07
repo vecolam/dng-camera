@@ -54,7 +54,7 @@ class DngStorageService(private val context: Context) {
     ): Result<DngSaveResult> = withContext(Dispatchers.IO) {
         val fileName = customFileName ?: run {
             val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            "RAW_$timestamp.dng"
+            PhotoFileName.build(context, timestamp)
         }
         val tempFile = File(context.cacheDir, "temp_raw_${System.currentTimeMillis()}.dng")
 

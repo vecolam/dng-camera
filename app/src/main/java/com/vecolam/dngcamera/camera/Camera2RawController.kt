@@ -1,5 +1,6 @@
 package com.vecolam.dngcamera.camera
 
+import com.vecolam.dngcamera.data.PhotoFileName
 import com.vecolam.dngcamera.R
 import com.vecolam.dngcamera.data.AppLanguage
 import android.annotation.SuppressLint
@@ -3231,7 +3232,7 @@ class Camera2RawController(
                     captureStillFrame(
                         stillIso, stillExp, onShutterFeedback,
                         forceFixedFocus = distance,
-                        customFileName = "RAW_${seriesTimestamp}_FOCUS_${index + 1}of3.dng"
+                        customFileName = PhotoFileName.build(context, "${seriesTimestamp}_FOCUS_${index + 1}of3")
                     )
                     waitForStillCapture()
                 }
@@ -3324,7 +3325,7 @@ class Camera2RawController(
                     captureStillFrame(
                         exposure.iso, exposure.expTimeNs, onShutterFeedback,
                         forceFixedFocus = fixedFocusDistance,
-                        customFileName = "RAW_${seriesTimestamp}_AEB_${index + 1}of3.dng"
+                        customFileName = PhotoFileName.build(context, "${seriesTimestamp}_AEB_${index + 1}of3")
                     )
                     waitForStillCapture()
                 }
@@ -3426,7 +3427,7 @@ class Camera2RawController(
                     }
 
                     shotIndex++
-                    val fileName = "RAW_${seriesTimestamp}_TL_${String.format(Locale.US, "%04d", shotIndex)}.dng"
+                    val fileName = PhotoFileName.build(context, "${seriesTimestamp}_TL_${String.format(Locale.US, "%04d", shotIndex)}")
                     _uiState.update { it.copy(timelapseShotCount = shotIndex) }
 
                     captureStillFrame(
@@ -3485,7 +3486,7 @@ class Camera2RawController(
             try {
                 for (i in 1..totalShots) {
                     if (!isActive) break
-                    val fileName = "RAW_${seriesTimestamp}_BURST_${i}of${totalShots}.dng"
+                    val fileName = PhotoFileName.build(context, "${seriesTimestamp}_BURST_${i}of${totalShots}")
                     captureStillFrame(
                         stillIso = stillIso,
                         stillExp = stillExp,

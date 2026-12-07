@@ -390,6 +390,9 @@
     <!-- User Guide (Help Tab) -->
     <string name="guide_what_title">What DNG Camera does</string>
     <string name="general_photo_folder_title">Photo folder</string>
+    <string name="general_file_name_title">File name</string>
+    <string name="general_file_name_use_model">Phone model</string>
+    <string name="help_file_name">The start of new photo names, the phone model by default. Leave the field empty to use the model again. Date, time and the series mark (AEB, TL…) are added after it. Photos already taken keep their names.</string>
     <string name="help_photo_folder">Where new photos are saved. Both folders are shown by galleries and file managers. Photos already taken stay where they are.</string>
     <string name="guide_what_body">Saves single-frame RAW photos (.dng) straight from the sensor, without multi-frame merging, noise reduction, or sharpening. Photos are saved in %1$s.\n\nA DNG has no fixed look: colors and contrast depend on the app that opens it, so the same photo can look different in your gallery and in Lightroom.</string>
 
