@@ -4,6 +4,9 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 
 ## [Unreleased]
 
+- Error notices show over the top of the viewfinder instead of pushing the whole screen down.
+- A lens is no longer hidden as "gives no image" when the app starts or recovers with the screen off or locked; the camera stays closed until the phone is unlocked.
+- When the idle camera falls asleep, the black screen stays on one more minute (a touch wakes the camera without unlocking), then the system may turn it off.
 - Photo names start with the phone model, e.g. SM-S911B-dngcam-20261207_143012.dng; the start can be changed in Settings > General > Saving, which now holds the photo folder too.
 - Updated the libraries the app is built on (Compose, AndroidX, Kotlin, coroutines) to current versions.
 - Swiping through photos in the viewer no longer flashes: the next photos are prepared in advance.

@@ -353,9 +353,18 @@ private fun CameraScreenContent(
     // The light sensor runs only with the app on screen
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val isResumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
-    DisposableEffect(minBrightness, brightnessLocked, isResumed, idleStage) {
-        // A sleeping camera lets the screen turn off as the system decides
-        view.keepScreenOn = idleStage != IdleStage.ASLEEP
+    // Asleep (camera off, black screen): the screen stays on one more minute, so a touch wakes the camera
+    // without unlocking; then the system may turn it off and lock it
+    var isAsleepHoldOver by remember { mutableStateOf(false) }
+    LaunchedEffect(idleStage) {
+        isAsleepHoldOver = idleStage == IdleStage.ASLEEP
+        if (isAsleepHoldOver) {
+            delay(ASLEEP_SCREEN_ON_MS)
+            isAsleepHoldOver = false
+        }
+    }
+    DisposableEffect(minBrightness, brightnessLocked, isResumed, idleStage, isAsleepHoldOver) {
+        view.keepScreenOn = idleStage != IdleStage.ASLEEP || isAsleepHoldOver
         val noOverride = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         fun setBrightness(value: Float) {
             activity?.window?.attributes = activity?.window?.attributes?.apply { screenBrightness = value }
@@ -957,13 +966,6 @@ private fun PortraitCameraLayout(
             PresetNameStrip(uiState, presetPlacement, onSelectPreset = { viewModel.loadQuickPreset(it) })
         }
 
-        if (uiState.errorMessage != null) {
-            ErrorBanner(
-                errorMessage = uiState.errorMessage!!,
-                onDismiss = { viewModel.dismissError() }
-            )
-        }
-
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -972,6 +974,18 @@ private fun PortraitCameraLayout(
             contentAlignment = Alignment.Center
         ) {
             viewfinderContent()
+
+            // Over the top of the viewfinder (above the loupe and the badges): it no longer pushes the layout down
+            if (uiState.errorMessage != null) {
+                ErrorBanner(
+                    errorMessage = uiState.errorMessage!!,
+                    onDismiss = { viewModel.dismissError() },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                        .zIndex(70f)
+                )
+            }
 
             if (uiState.activeSlider != SliderMode.NONE || uiState.isShutterModeSelectorOpen) {
                 Box(
@@ -1704,6 +1718,8 @@ private fun configureTransform(
     }
     textureView.setTransform(matrix)
 }
+
+private const val ASLEEP_SCREEN_ON_MS = 60_000L
 
 @Composable
 private fun ErrorBanner(

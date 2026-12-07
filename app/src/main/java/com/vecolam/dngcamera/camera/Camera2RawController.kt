@@ -144,6 +144,8 @@ class Camera2RawController(
         private const val CLOSEST_FOCUS_TOLERANCE_SHARE = 0.05f
         /** From dimming the screen to putting the camera to sleep. */
         private const val IDLE_DIM_TO_SLEEP_MS = 30_000L
+        private const val SCREEN_UNLOCK_POLL_MS = 500L
+        private const val SCREEN_UNLOCK_SETTLE_MS = 300L
         /** How often, during an exception (timelapse, self-timer, capture), it is checked whether it has ended. */
         private const val IDLE_EXEMPT_RECHECK_MS = 5_000L
     }
@@ -1267,6 +1269,20 @@ class Camera2RawController(
     /** The camera disconnected, reported an error or frames stopped coming: reopen it without user action. */
     private fun scheduleCameraRecovery(reason: String) {
         if (previewSurface == null || cameraRecoveryJob?.isActive == true) return
+        // With the screen off or locked Android gives the camera no image: that says nothing about the lens.
+        // The camera stays closed (no battery drain) until the phone is unlocked, and the attempts are not counted.
+        if (!isScreenUsable()) {
+            CameraDiagnostics.log("CAMERA_RECOVERY", "Screen off or locked, camera closed until unlock: $reason")
+            closeCamera()
+            cameraRecoveryJob = coroutineScope.launch {
+                while (!isScreenUsable()) delay(SCREEN_UNLOCK_POLL_MS)
+                delay(SCREEN_UNLOCK_SETTLE_MS)
+                cameraReopenAttempts = 0
+                lastFrameAtMs = System.currentTimeMillis()
+                if (previewSurface != null) reopenCurrentCamera()
+            }
+            return
+        }
         if (cameraReopenAttempts >= MAX_CAMERA_REOPEN_ATTEMPTS) {
             CameraDiagnostics.log("CAMERA_RECOVERY", "Giving up recovery after $cameraReopenAttempts attempts: $reason")
             if (fallBackToWorkingLens()) return
@@ -1325,6 +1341,12 @@ class Camera2RawController(
                 }
             }
         }
+    }
+
+    private fun isScreenUsable(): Boolean {
+        val power = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+        return power.isInteractive && !keyguard.isKeyguardLocked
     }
 
     private fun reopenCurrentCamera() {
