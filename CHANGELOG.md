@@ -4,6 +4,7 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 
 ## [Unreleased]
 
+- The camera-shake badge no longer switches to an empty preset slot, and no preset name is shown while only empty slots exist.
 - Error notices show over the top of the viewfinder instead of pushing the whole screen down.
 - A lens is no longer hidden as "gives no image" when the app starts or recovers with the screen off or locked; the camera stays closed until the phone is unlocked.
 - When the idle camera falls asleep, the black screen stays on one more minute (a touch wakes the camera without unlocking), then the system may turn it off.

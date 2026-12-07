@@ -4013,7 +4013,8 @@ class Camera2RawController(
         }
         val active = state.activeQuickPresetSlot ?: 0
         val nearest = compareBy<QuickPreset>({ abs(it.slot - active) }, { it.slot })
-        val others = state.quickPresets.filter { it.slot != state.activeQuickPresetSlot }
+        // Empty slots (nothing saved) are not presets: without limits they would pass as "auto"
+        val others = state.quickPresets.filter { it.slot != state.activeQuickPresetSlot && it.limits.isNotEmpty() }
         val safePreset = others.filter { p ->
             val antiBlur = p.limits[lens.uniqueKey]?.antiBlurMinShutterNs ?: 0L
             antiBlur in 1L..(safeNs * 105 / 100)

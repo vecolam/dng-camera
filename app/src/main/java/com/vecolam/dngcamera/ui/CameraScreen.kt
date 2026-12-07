@@ -1811,7 +1811,9 @@ private const val LOUPE_VIEWFINDER_FRACTION = 0.469f
 
 /** Name of the active preset, or null when none is active. */
 private fun activePresetName(uiState: CameraUiState): String? =
-    uiState.activeQuickPresetSlot?.let { slot -> uiState.quickPresets.find { it.slot == slot }?.name }?.takeIf { it.isNotBlank() }
+    uiState.activeQuickPresetSlot
+        ?.let { slot -> uiState.quickPresets.find { it.slot == slot && it.limits.isNotEmpty() }?.name }
+        ?.takeIf { it.isNotBlank() }
 
 @Composable
 private fun shutterModeLabel(mode: ShutterMode): String = stringResource(
