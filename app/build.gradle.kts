@@ -20,7 +20,7 @@ android {
     targetSdk = 36
     // The version is changed only here (major.minor.patch); versionCode is computed from it: 1.2.3 -> 10203.
     // On release: raise versionName, fill in CHANGELOG.md, run scripts\Release.bat.
-    versionName = "0.12.0"
+    versionName = "0.13.0"
     versionCode = versionName!!.split(".").map { it.toInt() }.let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
   }
 
