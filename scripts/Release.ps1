@@ -53,7 +53,10 @@ $notesFile = "dist\notes-$version.md"
 # Signature check: the certificate fingerprint must be the same for every version
 $apksigner = Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools\*\apksigner.bat" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
 if ($apksigner) {
-    & $apksigner.FullName verify --print-certs $apk | Select-String 'SHA-256'
+    # Java prints warnings to stderr, which would stop the script under ErrorActionPreference Stop
+    $ErrorActionPreference = 'Continue'
+    & $apksigner.FullName verify --print-certs $apk 2>$null | Select-String 'SHA-256'
+    $ErrorActionPreference = 'Stop'
 }
 Write-Host ""
 Write-Host "Done: $apk" -ForegroundColor Green
