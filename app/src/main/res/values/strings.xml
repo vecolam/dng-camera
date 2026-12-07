@@ -390,6 +390,7 @@
     <!-- User Guide (Help Tab) -->
     <string name="guide_what_title">What DNG Camera does</string>
     <string name="general_photo_folder_title">Photo folder</string>
+    <string name="general_saving_title">Saving</string>
     <string name="general_file_name_title">File name</string>
     <string name="general_file_name_use_model">Phone model</string>
     <string name="help_file_name">The start of new photo names, the phone model by default. Leave the field empty to use the model again. Date, time and the series mark (AEB, TL…) are added after it. Photos already taken keep their names.</string>

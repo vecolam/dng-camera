@@ -1904,11 +1904,16 @@ private fun ColumnScope.GeneralTab(
     }
 
     Spacer(modifier = Modifier.height(8.dp))
-    PhotoFolderCard()
-    Spacer(modifier = Modifier.height(8.dp))
-    PhotoFileNameCard()
+    val context = LocalContext.current
+    var photoFolder by remember { mutableStateOf(PhotoFolder.get(context)) }
+    var fileNameStart by remember { mutableStateOf(PhotoFileName.customStart(context)) }
+    val shownStart = PhotoFileName.sanitize(fileNameStart).ifEmpty { PhotoFileName.defaultStart() }
+    ExpandableSection(sections, "saving", stringResource(R.string.general_saving_title), "$photoFolder · $shownStart") {
+        PhotoFolderCard(photoFolder, onChange = { PhotoFolder.set(context, it); photoFolder = it })
+        Spacer(modifier = Modifier.height(8.dp))
+        PhotoFileNameCard(fileNameStart, onChange = { fileNameStart = it; PhotoFileName.setCustomStart(context, it) })
+    }
 
-    Spacer(modifier = Modifier.height(4.dp))
     val feedbackOn = listOf(isControlHapticsEnabled, isFocusRingHapticsEnabled, isShutterSoundEnabled, isShutterFlashScreenEnabled).count { it }
     ExpandableSection(sections, "feedback", stringResource(R.string.general_feedback_title), stringResource(R.string.general_feedback_summary, feedbackOn)) {
         SettingsCard {
@@ -2104,9 +2109,7 @@ private fun LanguageCard() {
 
 /** Folder for new photos: DCIM/DNG Camera or Pictures/DNG Camera. */
 @Composable
-private fun PhotoFolderCard() {
-    val context = LocalContext.current
-    var folder by remember { mutableStateOf(PhotoFolder.get(context)) }
+private fun PhotoFolderCard(folder: String, onChange: (String) -> Unit) {
     SettingsCard(verticalPadding = 10.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.general_photo_folder_title), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -2117,7 +2120,7 @@ private fun PhotoFolderCard() {
             items = PhotoFolder.OPTIONS,
             isSelected = { it == folder },
             label = { PhotoFolder.relativePath(it) },
-            onClick = { PhotoFolder.set(context, it); folder = it },
+            onClick = onChange,
             spread = true
         )
         Spacer(modifier = Modifier.height(6.dp))
@@ -2126,10 +2129,8 @@ private fun PhotoFolderCard() {
 
 /** Start of the photo file names: the phone model by default, editable. */
 @Composable
-private fun PhotoFileNameCard() {
-    val context = LocalContext.current
+private fun PhotoFileNameCard(text: String, onChange: (String) -> Unit) {
     val modelStart = remember { PhotoFileName.defaultStart() }
-    var text by remember { mutableStateOf(PhotoFileName.customStart(context)) }
     val start = PhotoFileName.sanitize(text).ifEmpty { modelStart }
     val example = remember { SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) }
     SettingsCard(verticalPadding = 10.dp) {
@@ -2140,10 +2141,7 @@ private fun PhotoFileNameCard() {
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
             value = text,
-            onValueChange = { value ->
-                text = value.take(PhotoFileName.MAX_START_LENGTH)
-                PhotoFileName.setCustomStart(context, text)
-            },
+            onValueChange = { value -> onChange(value.take(PhotoFileName.MAX_START_LENGTH)) },
             singleLine = true,
             placeholder = { Text(modelStart, fontSize = 13.sp, color = Color.Gray) },
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, fontFamily = FontFamily.Monospace),
@@ -2165,7 +2163,7 @@ private fun PhotoFileNameCard() {
                     color = RawAmber, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .clickable { text = ""; PhotoFileName.setCustomStart(context, "") }
+                        .clickable { onChange("") }
                         .padding(horizontal = 8.dp, vertical = 6.dp)
                 )
             }

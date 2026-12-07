@@ -376,6 +376,7 @@
     <!-- User Guide (Help Tab) -->
     <string name="guide_what_title">Čo DNG Camera robí</string>
     <string name="general_photo_folder_title">Priečinok fotiek</string>
+    <string name="general_saving_title">Ukladanie</string>
     <string name="general_file_name_title">Názov súboru</string>
     <string name="general_file_name_use_model">Model telefónu</string>
     <string name="help_file_name">Začiatok názvu nových fotiek, predvolene model telefónu. Prázdne pole znamená opäť model. Za ním nasleduje dátum, čas a označenie série (AEB, TL…). Už odfotené fotky si názov nechajú.</string>
