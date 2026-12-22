@@ -448,4 +448,12 @@
         <item quantity="many">%1$d fotky RAW</item>
         <item quantity="other">%1$d fotiek RAW</item>
     </plurals>
+    <string name="update_available">Nová verzia %1$s</string>
+    <string name="update_all_changes">Všetky zmeny na GitHube (po anglicky)</string>
+    <string name="update_later">Neskôr</string>
+    <string name="update_download">Stiahnuť</string>
+    <string name="update_no_browser">Nenašiel sa prehliadač na otvorenie odkazu.</string>
+    <string name="update_section_title">Aktualizácie</string>
+    <string name="update_switch_title">Kontrolovať novú verziu</string>
+    <string name="update_switch_subtitle">Raz denne sa appka opýta GitHubu na najnovšiu verziu. O tebe ani o telefóne nič neposiela, GitHub vidí len IP adresu.</string>
 </resources>

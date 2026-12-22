@@ -21,7 +21,7 @@ Photos are saved to `DCIM/DNG Camera`.
   - Screen dimming and camera sleep when idle.
 - **Viewer.** Zoom to 100 % and 200 % with a tap, swipe through recent shots and open a photo in your editor.
 - **Settings.** English and Slovak, your own start of file names, full backup and restore of all settings, and a larger text option.
-- **Privacy.** The app has no internet permission, no ads and no tracking.
+- **Privacy.** No ads and no tracking. The app uses the internet only to ask GitHub once a day whether a newer version exists; you can turn this off in Settings > General > Updates.
 
 ## What it doesn't do
 

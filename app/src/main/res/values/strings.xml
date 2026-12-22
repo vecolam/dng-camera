@@ -455,4 +455,12 @@
         <item quantity="one">%1$d RAW photo</item>
         <item quantity="other">%1$d RAW photos</item>
     </plurals>
+    <string name="update_available">New version %1$s</string>
+    <string name="update_all_changes">All changes on GitHub</string>
+    <string name="update_later">Later</string>
+    <string name="update_download">Download</string>
+    <string name="update_no_browser">No browser found to open the link.</string>
+    <string name="update_section_title">Updates</string>
+    <string name="update_switch_title">Check for a new version</string>
+    <string name="update_switch_subtitle">Once a day the app asks GitHub for the newest version. It sends nothing about you or the phone; GitHub only sees the IP address.</string>
 </resources>

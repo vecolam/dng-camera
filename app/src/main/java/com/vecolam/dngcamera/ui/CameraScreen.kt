@@ -38,6 +38,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -181,6 +182,7 @@ import com.vecolam.dngcamera.camera.FONT_SIZE_SCALES
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.Density
 import com.vecolam.dngcamera.camera.DistanceCalibrationSession
+import com.vecolam.dngcamera.ui.components.UpdateDot
 import com.vecolam.dngcamera.ui.components.DistanceCalibrationPanel
 import com.vecolam.dngcamera.ui.components.LocalAppFontScale
 import com.vecolam.dngcamera.ui.components.SettingsButton
@@ -1086,12 +1088,15 @@ private fun LandscapeCameraLayout(
                     .size(36.dp)
                     .testTag("open_settings_button")
             ) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = stringResource(R.string.settings_title),
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(20.dp)
-                )
+                Box {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = stringResource(R.string.settings_title),
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    UpdateDot(modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp))
+                }
             }
         }
 
@@ -1780,12 +1785,15 @@ private fun TopCameraHud(
                 onClick = onOpenSettings,
                 modifier = Modifier.size(36.dp).testTag("open_settings_button")
             ) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = stringResource(R.string.settings_title),
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(20.dp)
-                )
+                Box {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = stringResource(R.string.settings_title),
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    UpdateDot(modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp))
+                }
             }
         }
     }

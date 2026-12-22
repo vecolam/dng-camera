@@ -12,6 +12,7 @@ import androidx.lifecycle.AndroidViewModel
 import com.vecolam.dngcamera.data.CameraPreferences
 import com.vecolam.dngcamera.data.DngPreviewCache
 import com.vecolam.dngcamera.data.DngStorageService
+import com.vecolam.dngcamera.data.UpdateChecker
 import com.vecolam.dngcamera.model.CameraSensorInfo
 import kotlinx.coroutines.flow.StateFlow
 
@@ -47,6 +48,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     fun onAppResumed() {
         controller.onAppResumed()
         controller.onUserActivity()
+        UpdateChecker.checkIfDue(getApplication())
     }
 
     /** Returns true if the camera was asleep: the event only woke it and must not be carried out. */

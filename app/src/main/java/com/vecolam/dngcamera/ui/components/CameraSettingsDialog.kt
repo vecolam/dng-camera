@@ -1,5 +1,7 @@
 package com.vecolam.dngcamera.ui.components
 
+import com.vecolam.dngcamera.data.UpdateChecker
+import androidx.compose.runtime.collectAsState
 import com.vecolam.dngcamera.data.PhotoFileName
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -363,6 +365,8 @@ fun CameraSettingsDialog(
                             Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close), tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
+
+                    UpdateStrip(modifier = Modifier.padding(top = 10.dp))
 
                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -2045,6 +2049,25 @@ private fun ColumnScope.GeneralTab(
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = DimText, modifier = Modifier.size(20.dp))
     }
     if (showGuide) GuideWindow(onDismiss = { showGuide = false })
+
+    val updateContext = LocalContext.current
+    val updateState by UpdateChecker.state.collectAsState()
+    ExpandableSection(
+        sections,
+        "updates",
+        stringResource(R.string.update_section_title),
+        stringResource(if (updateState.isEnabled) R.string.status_on else R.string.status_off)
+    ) {
+        SettingsCard {
+            SwitchRow(
+                title = stringResource(R.string.update_switch_title),
+                subtitle = stringResource(R.string.update_switch_subtitle),
+                checked = updateState.isEnabled,
+                onCheckedChange = { UpdateChecker.setEnabled(updateContext, it) },
+                divider = false
+            )
+        }
+    }
 
     ExpandableSection(sections, "logs", stringResource(R.string.general_logs_title)) {
         LogsTab()

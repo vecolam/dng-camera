@@ -4,6 +4,8 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 
 ## [Unreleased]
 
+- The app checks GitHub once a day for a new version: a green dot on the settings icon, then what is new and a download link in Settings. It needs the internet permission and can be turned off in General > Updates.
+
 ## [0.13.1] - 2026-12-22
 
 - The app no longer crashes when a timelapse meets nearly full storage; it shows the notice instead.
