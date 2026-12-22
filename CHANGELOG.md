@@ -12,7 +12,7 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 - The torch stays on after the self-timer blinks.
 - The shutter sound plays once per photo, not twice over itself.
 - A photo that could not be saved leaves no empty entry in the gallery.
-- Error notices say what to do; the technical details are in Logs.
+- Error notices say what to do; the technical details are in Logs. The notice about an unexpected close last time is really shown now.
 - Burst reset returns to the default 5 shots. Free storage and shot counts are properly translated, and the guide matches the current lens measuring, saving and viewer.
 
 ## [0.13.0] - 2026-12-07

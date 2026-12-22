@@ -255,7 +255,7 @@ class Camera2RawController(
     /** Last lens that delivered an image; the app returns to it when another lens gives no image. */
     @Volatile private var lastWorkingLensKey: String? = null
     /** Notice shown only with the first preview frame (opening the camera clears old messages). */
-    @Volatile private var pendingLensNotice: String? = null
+    @Volatile private var pendingNotice: String? = null
     /** Camera being opened right now; an error of a camera closed later is thus not taken as an error of the new one. */
     @Volatile private var openingCameraId: String? = null
     private var cameraRecoveryJob: Job? = null
@@ -270,7 +270,7 @@ class Camera2RawController(
     // Loupe sharpness of the last frames (also outside a focus search), for matching the manual focus to autofocus
     private val recentSharpness = ArrayDeque<Pair<Long, Float>>()
     @Volatile private var isMatchingFocus = false
-    private var pausedAtMs = 0L
+    @Volatile private var pausedAtMs = 0L
     private var idleJob: Job? = null
     private var afScanJob: Job? = null
     // Diagnostics: where the lens really goes after switching to manual focus
@@ -279,15 +279,15 @@ class Camera2RawController(
     private var lastUserActivityMs = 0L
 
     init {
+        CameraDiagnostics.init(context)
         val crashPrefs = context.getSharedPreferences("camera_settings_prefs", Context.MODE_PRIVATE)
         if (crashPrefs.getBoolean("has_crashed_last_time", false)) {
             val errorMsg = crashPrefs.getString("last_crash_message", "Unknown error") ?: "Unknown crash event"
             crashPrefs.edit().putBoolean("has_crashed_last_time", false).apply()
             CameraDiagnostics.log("CRASH", "Previous crash: $errorMsg")
-            _uiState.update { it.copy(errorMessage = text(R.string.error_previous_crash)) }
+            pendingNotice = text(R.string.error_previous_crash)
         }
 
-        CameraDiagnostics.init(context)
         try {
             orientationEventListener.enable()
         } catch (e: Exception) {
@@ -1262,7 +1262,7 @@ class Camera2RawController(
         if (_uiState.value.isTimelapseRunning) {
             CameraDiagnostics.log("TIMELAPSE", "Stopped: the app went to the background")
             stopTimelapse()
-            _uiState.update { it.copy(errorMessage = text(R.string.error_timelapse_background)) }
+            pendingNotice = text(R.string.error_timelapse_background)
         }
         try {
             orientationEventListener.disable()
@@ -1338,7 +1338,7 @@ class Camera2RawController(
         val fallback = others.find { it.uniqueKey == lastWorkingLensKey } ?: others.firstOrNull() ?: return false
         CameraDiagnostics.log("CAMERA_RECOVERY", "Lens ${failed.label} (sensor ${failed.id}) gives no image: hidden, back to ${fallback.label}")
         cameraReopenAttempts = 0
-        pendingLensNotice = text(R.string.error_lens_hidden, failed.label)
+        pendingNotice = text(R.string.error_lens_hidden, failed.label)
         preferences.getLensEntries()?.let { entries ->
             preferences.setLensEntries(entries.map { if (it.key == failed.uniqueKey) it.copy(enabled = false) else it })
         }
@@ -1667,8 +1667,9 @@ class Camera2RawController(
             lastPreviewExposureMs = measuredExpTime / 1_000_000L
             cameraReopenAttempts = 0
             activeLens?.uniqueKey?.let { if (it != lastWorkingLensKey) lastWorkingLensKey = it }
-            pendingLensNotice?.let { notice ->
-                pendingLensNotice = null
+            // Not from the last frames of a camera just being closed: returning to the app would clear it unseen
+            if (pausedAtMs == 0L) pendingNotice?.let { notice ->
+                pendingNotice = null
                 _uiState.update { it.copy(errorMessage = notice) }
             }
             val measuredIso = result.get(CaptureResult.SENSOR_SENSITIVITY) ?: 100
