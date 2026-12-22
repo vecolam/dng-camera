@@ -436,6 +436,7 @@
     <string name="error_focus_bracketing_af">Bracketing zaostrenia potrebuje objektív s automatickým zaostrovaním.</string>
     <string name="error_storage_full">Málo miesta (dosiahnutý bezpečnostný limit 95 %).</string>
     <string name="error_timelapse_storage">Časozber sa zastavil: dosiahnutý bezpečnostný limit úložiska 95 %.</string>
+    <string name="error_timelapse_background">Časozber sa zastavil: kamera funguje, len kým je appka otvorená.</string>
     <string name="error_raw_capture">Snímanie RAW zlyhalo.</string>
     <string name="error_shutter">Chyba spúšte: %1$s</string>
     <string name="error_dng_save">Uloženie DNG zlyhalo: %1$s</string>

@@ -173,6 +173,12 @@ object CameraUtils {
         return ln(1f + d / FOCUS_SCALE_KNEE_DPT) / ln(1f + closestRealDpt / FOCUS_SCALE_KNEE_DPT)
     }
 
+    /**
+     * How long to wait for a photo: some phones take a dark frame as long as the exposure after it, and the frames
+     * already on the way and handing the data over take a few seconds at most.
+     */
+    fun stillCaptureTimeoutMs(exposureNs: Long): Long = exposureNs / 1_000_000L * 2 + 5_000L
+
     /** 1:1 ring step: diopters per 30° of rotation with a wide lens and close focus. */
     const val MANUAL_FOCUS_STEP_DPT = 0.18f
     private const val MANUAL_FOCUS_REF_MM = 24f

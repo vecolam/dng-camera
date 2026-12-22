@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.vecolam.dngcamera.camera.Camera2RawController
 import com.vecolam.dngcamera.camera.CameraUiState
+import com.vecolam.dngcamera.camera.CameraUtils
 import com.vecolam.dngcamera.camera.ExposureDisplaySettings
 import com.vecolam.dngcamera.camera.ShakeWarningSettings
 import com.vecolam.dngcamera.data.CameraPreferences
@@ -15,6 +16,7 @@ import com.vecolam.dngcamera.data.LimitsProfile
 import com.vecolam.dngcamera.data.SettingsBackup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,9 +109,9 @@ class SettingsPersistenceTest {
         // Without a camera in the test the limits belong to the "default" lens key
         val prefs = CameraPreferences(context)
         prefs.saveProfile(LimitsProfile("Night", 1_000L, mapOf("default" to LensLimitItem("default", 400, 0L))))
-        prefs.setActiveProfileName("Night")
 
         val controller = newController()
+        controller.loadLimitsProfile("Night")
         controller.setMaxAutoIsoLimit(800)
         controller.setAntiBlurMinShutterSpeed(16_666_666L)
 
@@ -117,6 +119,69 @@ class SettingsPersistenceTest {
         assertEquals(800, saved?.maxAutoIso)
         assertEquals(16_666_666L, saved?.antiBlurMinShutterNs)
         assertEquals(800, CameraPreferences(context).getMaxAutoIso("default"))
+    }
+
+    private fun storePreset(slot: Int, maxIso: Int) {
+        context.getSharedPreferences(SettingsBackup.PREFS_SETTINGS, Context.MODE_PRIVATE).edit()
+            .putString("slot_$slot", """{"slot":$slot,"name":"P$slot","limits":{"default":{"maxIso":$maxIso,"antiBlur":0}}}""")
+            .putInt("active_slot", slot)
+            .commit()
+    }
+
+    private fun CameraUiState.presetIso(slot: Int) = quickPresets.first { it.slot == slot }.limits["default"]?.maxAutoIso
+
+    @Test
+    fun loadingAProfileLeavesTheActivePresetUntouched() {
+        storePreset(1, 400)
+        val prefs = CameraPreferences(context)
+        prefs.setMaxAutoIso("default", 400)
+        val controller = newController()
+        assertEquals(1, controller.uiState.value.activeQuickPresetSlot)
+        prefs.saveProfile(LimitsProfile("Night", 1_000L, mapOf("default" to LensLimitItem("default", 1600, 0L))))
+
+        controller.loadLimitsProfile("Night")
+        controller.setMaxAutoIsoLimit(3200)
+
+        assertEquals(null, controller.uiState.value.activeQuickPresetSlot)
+        assertEquals(400, newController().uiState.value.presetIso(1))
+        assertEquals("Night", newController().uiState.value.activeProfileName)
+    }
+
+    @Test
+    fun resettingLimitsLeavesTheActivePresetUntouched() {
+        storePreset(1, 400)
+        CameraPreferences(context).setMaxAutoIso("default", 400)
+        val controller = newController()
+
+        controller.resetAllLimitsToDefault()
+        controller.setMaxAutoIsoLimit(3200)
+
+        val reloaded = newController().uiState.value
+        assertEquals(null, reloaded.activeQuickPresetSlot)
+        assertEquals(400, reloaded.presetIso(1))
+    }
+
+    @Test
+    fun presetWhoseLimitsAreNoLongerSetIsNotActiveAfterAStart() {
+        storePreset(1, 400)
+        CameraPreferences(context).setMaxAutoIso("default", 1600)
+
+        assertEquals(null, newController().uiState.value.activeQuickPresetSlot)
+    }
+
+    @Test
+    fun timelapseWithFullStorageShowsTheNotice() {
+        // Robolectric reports no free space; the text with a plain "95 %" used to throw here
+        val controller = newController()
+        controller.startTimelapse {}
+        assertEquals(context.getString(R.string.error_storage_full), controller.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun waitingForAPhotoCoversLongExposures() {
+        for (seconds in listOf(0L, 3L, 10L, 30L)) {
+            assertTrue(CameraUtils.stillCaptureTimeoutMs(seconds * 1_000_000_000L) >= seconds * 1000 + 5000)
+        }
     }
 
     @Test

@@ -4,6 +4,13 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 
 ## [Unreleased]
 
+- The app no longer crashes when a timelapse meets nearly full storage; it shows the notice instead.
+- Bracketing, burst, focus series and timelapse wait for long exposures (over about 2.5 s) to finish, so photos are no longer lost or misnamed. A timelapse ends after the set duration even when the exposure is longer than the interval.
+- Holding a volume key takes one photo instead of repeating, and pressing the shutter during a series or an exposure no longer starts another one.
+- Either a preset or a limit profile is active, never both, and resetting all limits leaves them both, so a later limit change no longer rewrites a saved preset.
+- A timelapse stops with a notice when you leave the app, instead of counting photos that were never taken.
+- The torch stays on after the self-timer blinks.
+
 ## [0.13.0] - 2026-12-07
 
 - The camera-shake badge no longer switches to an empty preset slot, and no preset name is shown while only empty slots exist.

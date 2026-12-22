@@ -83,7 +83,11 @@ class Camera2RawController(
 ) {
 
     /** A text for the user in the app's language (Settings > General > Language). */
-    private fun text(id: Int, vararg args: Any): String = AppLanguage.wrap(context).getString(id, *args)
+    private fun text(id: Int, vararg args: Any): String {
+        val localized = AppLanguage.wrap(context)
+        // Without arguments no formatting: a plain "95 %" in the text would throw
+        return if (args.isEmpty()) localized.getString(id) else localized.getString(id, *args)
+    }
 
     companion object {
         private const val TAG = "Camera2RawController"
@@ -187,7 +191,10 @@ class Camera2RawController(
     private var timelapseJob: Job? = null
     private var burstJob: Job? = null
 
+    /** Completed once the shot is over: the photo is handed over to saving, the capture failed or the camera closed. */
     private var stillCaptureDeferred: CompletableDeferred<Unit>? = null
+    private var stillCaptureTimeoutMs = 0L
+    private var stillCaptureStartedAtMs = 0L
 
     private var aeLockJob: Job? = null
     @Volatile
@@ -318,7 +325,14 @@ class Camera2RawController(
         val savedManualIso = preferences.getLastManualIso()
         val savedManualExp = preferences.getLastManualExposureTime()
         val savedProfiles = preferences.getProfiles()
-        val activeProfile = preferences.getActiveProfileName()
+        // Older versions could leave a preset and a profile active together, or one whose limits are no longer set
+        val activeSlot = savedActiveSlot?.takeIf { slot -> presets.any { it.slot == slot && areLimitsSet(it.limits) } }
+        if (activeSlot != savedActiveSlot) saveActivePresetSlot(null)
+        val savedActiveProfile = preferences.getActiveProfileName()
+        val activeProfile = savedActiveProfile?.takeIf { name ->
+            activeSlot == null && savedProfiles.any { it.name.equals(name, ignoreCase = true) && areLimitsSet(it.limits) }
+        }
+        if (activeProfile != savedActiveProfile) preferences.setActiveProfileName(null)
         // The range matches the slider in the settings: 1 s to 10 min
         val savedTimelapseInterval = preferences.getTimelapseInterval().coerceIn(1, 600)
         val savedTimelapseDuration = preferences.getTimelapseDuration()
@@ -338,7 +352,7 @@ class Camera2RawController(
                 savedProfiles = savedProfiles,
                 activeProfileName = activeProfile,
                 quickPresets = presets,
-                activeQuickPresetSlot = savedActiveSlot,
+                activeQuickPresetSlot = activeSlot,
                 isShutterSoundEnabled = shutterSoundEnabled,
                 isModeNameOverlayEnabled = modeNameOverlay,
                 isShutterFlashScreenEnabled = flashScreenEnabled,
@@ -370,6 +384,15 @@ class Camera2RawController(
                 dmfSensitivity = preferences.getDmfSensitivity()
             )
         }
+    }
+
+    /** The limits now set for the lenses are exactly these. */
+    private fun areLimitsSet(limits: Map<String, LensLimitItem>): Boolean = limits.isNotEmpty() && limits.all { (key, item) ->
+        preferences.getMaxAutoIso(key) == item.maxAutoIso && preferences.getAntiBlurMinShutterSpeed(key) == item.antiBlurMinShutterNs
+    }
+
+    private fun saveActivePresetSlot(slot: Int?) {
+        context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE).edit().putInt("active_slot", slot ?: -1).apply()
     }
 
     private fun reloadAllFromPreferences() {
@@ -498,14 +521,14 @@ class Camera2RawController(
         val newMaxIso = preferences.getMaxAutoIso(curKey)
         val newAntiBlur = preferences.getAntiBlurMinShutterSpeed(curKey)
 
-        context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
-            .edit()
-            .putInt("active_slot", slot)
-            .apply()
+        // Only one of them is active, otherwise a limit changed by the sliders would be written into both
+        saveActivePresetSlot(slot)
+        preferences.setActiveProfileName(null)
 
         _uiState.update {
             it.copy(
                 activeQuickPresetSlot = slot,
+                activeProfileName = null,
                 maxAutoIsoLimit = newMaxIso,
                 antiBlurMinShutterSpeedNs = newAntiBlur
             )
@@ -531,15 +554,15 @@ class Camera2RawController(
             if (it.slot == slot) updatedPreset else it
         }
 
-        context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
-            .edit()
-            .putInt("active_slot", slot)
-            .apply()
+        // Only one of them is active, otherwise a limit changed by the sliders would be written into both
+        saveActivePresetSlot(slot)
+        preferences.setActiveProfileName(null)
 
         _uiState.update {
             it.copy(
                 quickPresets = updatedList,
-                activeQuickPresetSlot = slot
+                activeQuickPresetSlot = slot,
+                activeProfileName = null
             )
         }
         CameraDiagnostics.log("PRESET", "Saved new configuration to quick preset $slot: '$trimmedName'")
@@ -1236,6 +1259,12 @@ class Camera2RawController(
     /** The app went to the background. onSurfaceDestroyed closes the camera, everything else is turned off here. */
     fun onAppPaused() {
         pausedAtMs = System.currentTimeMillis()
+        // Android takes the camera away from an app in the background, so the timelapse can't go on
+        if (_uiState.value.isTimelapseRunning) {
+            CameraDiagnostics.log("TIMELAPSE", "Stopped: the app went to the background")
+            stopTimelapse()
+            _uiState.update { it.copy(errorMessage = text(R.string.error_timelapse_background)) }
+        }
         try {
             orientationEventListener.disable()
         } catch (_: Exception) {}
@@ -1437,6 +1466,7 @@ class Camera2RawController(
                             pendingStillCaptureResult = null
                             pendingCustomFileName = null
                             processAndSaveDng(image, result, customFileName = customName)
+                            stillCaptureDeferred?.complete(Unit)
                         } else {
                             pendingStillImage = image
                         }
@@ -3090,7 +3120,7 @@ class Camera2RawController(
     fun cancelTimer() {
         timerJob?.cancel()
         timerJob = null
-        setTorchContinuous(false)
+        setTorchContinuous(isTorchWanted())
         _uiState.update { it.copy(isTimerRunning = false, timerRemainingSeconds = null) }
         CameraDiagnostics.log("TIMER", "Self-timer cancelled by tap.")
     }
@@ -3102,21 +3132,17 @@ class Camera2RawController(
         } catch (_: Exception) {}
     }
 
+    /** The torch the user switched on; the self-timer blinking returns to it. */
+    private fun isTorchWanted(): Boolean = _uiState.value.flashMode == FlashMode.TORCH && !isTorchSuspendedForViewer
+
+    /** A short blink; with the torch switched on it goes dark for a moment instead. */
     private fun pulseTorch(durationMs: Long) {
         if (!_uiState.value.isFlashAvailable || !_uiState.value.isTimerFlashBlinkEnabled) return
-        val session = captureSession ?: return
-        val builder = previewRequestBuilder ?: return
-        try {
-            builder.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_TORCH)
-            session.setRepeatingRequest(builder.build(), previewCaptureCallback, backgroundHandler)
-            updateStandaloneTorchState(true)
-            coroutineScope.launch {
-                delay(durationMs)
-                builder.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
-                session.setRepeatingRequest(builder.build(), previewCaptureCallback, backgroundHandler)
-                updateStandaloneTorchState(false)
-            }
-        } catch (_: Exception) {}
+        setTorchContinuous(!isTorchWanted())
+        coroutineScope.launch {
+            delay(durationMs)
+            setTorchContinuous(isTorchWanted())
+        }
     }
 
     private fun setTorchContinuous(on: Boolean) {
@@ -3158,7 +3184,7 @@ class Camera2RawController(
                             playTimerBeep()
                             delay(125)
                         }
-                        setTorchContinuous(false)
+                        setTorchContinuous(isTorchWanted())
                     }
                 }
             }
@@ -3313,11 +3339,16 @@ class Camera2RawController(
     }
 
     private suspend fun waitForStillCapture() {
-        withTimeoutOrNull(2500) {
+        withTimeoutOrNull(stillCaptureTimeoutMs) {
             stillCaptureDeferred?.await()
         }
         delay(60)
     }
+
+    /** The exposure of a photo still runs. Limited in time, so a photo the phone never delivers can't block the shutter. */
+    private fun isStillCaptureRunning(): Boolean =
+        stillCaptureDeferred?.isCompleted == false &&
+            android.os.SystemClock.elapsedRealtime() - stillCaptureStartedAtMs < stillCaptureTimeoutMs
 
     private fun takeBracketingPictures(onShutterFeedback: () -> Unit) {
         val state = _uiState.value
@@ -3367,6 +3398,12 @@ class Camera2RawController(
 
         if (state.isTimelapseRunning) {
             stopTimelapse()
+            return
+        }
+
+        // A second press during a series or an exposure would mix the photos of both
+        if (state.isBurstRunning || state.seriesProgress != null || isStillCaptureRunning()) {
+            CameraDiagnostics.log("SHUTTER", "Press ignored, the previous photo or series is still being taken")
             return
         }
 
@@ -3432,7 +3469,8 @@ class Camera2RawController(
             }
 
             var shotIndex = 0
-            val startTimeMs = System.currentTimeMillis()
+            val startTimeMs = android.os.SystemClock.elapsedRealtime()
+            var nextShotAtMs = startTimeMs
 
             try {
                 while (isActive && _uiState.value.isTimelapseRunning) {
@@ -3444,8 +3482,16 @@ class Camera2RawController(
                         break
                     }
 
-                    if (durationMin > 0 && shotIndex >= maxShotsByDuration) {
+                    // With exposures longer than the interval the shots take longer than planned, so the time counts too
+                    val elapsedMs = android.os.SystemClock.elapsedRealtime() - startTimeMs
+                    if (durationMin > 0 && (shotIndex >= maxShotsByDuration || elapsedMs >= durationMin * 60_000L)) {
                         break
+                    }
+
+                    // The camera is just reopening (rotation, recovery): no photo would be taken, so none is counted
+                    if (cameraDevice == null || captureSession == null || rawImageReader == null) {
+                        delay(200)
+                        continue
                     }
 
                     shotIndex++
@@ -3462,9 +3508,9 @@ class Camera2RawController(
 
                     waitForStillCapture()
 
-                    val targetNextShotMs = startTimeMs + (shotIndex * intervalSec * 1000L)
-                    val delayMs = maxOf(200L, targetNextShotMs - System.currentTimeMillis())
-                    delay(delayMs)
+                    val nowMs = android.os.SystemClock.elapsedRealtime()
+                    nextShotAtMs = maxOf(nextShotAtMs + intervalSec * 1000L, nowMs + 200L)
+                    delay(nextShotAtMs - nowMs)
                 }
             } finally {
                 oledDimJob.cancel()
@@ -3565,6 +3611,8 @@ class Camera2RawController(
 
         exposureCountdownJob?.cancel()
         stillCaptureDeferred = CompletableDeferred()
+        stillCaptureTimeoutMs = CameraUtils.stillCaptureTimeoutMs(stillExp)
+        stillCaptureStartedAtMs = android.os.SystemClock.elapsedRealtime()
 
         if (state.isShutterSoundEnabled) {
             try { shutterSound.play(android.media.MediaActionSound.SHUTTER_CLICK) } catch (_: Exception) {}
@@ -3730,11 +3778,11 @@ class Camera2RawController(
                             pendingStillImage = null
                             pendingCustomFileName = null
                             processAndSaveDng(img, result, stillIso, stillExp, customFileName = customName)
+                            stillCaptureDeferred?.complete(Unit)
                         } else {
                             pendingStillCaptureResult = result
                         }
                     }
-                    stillCaptureDeferred?.complete(Unit)
                 }
 
                 override fun onCaptureFailed(
@@ -3846,10 +3894,12 @@ class Camera2RawController(
         }
         val profile = LimitsProfile(trimmedName, System.currentTimeMillis(), limitsMap)
         preferences.saveProfile(profile)
+        saveActivePresetSlot(null)
         _uiState.update {
             it.copy(
                 savedProfiles = preferences.getProfiles(),
-                activeProfileName = trimmedName
+                activeProfileName = trimmedName,
+                activeQuickPresetSlot = null
             )
         }
     }
@@ -3861,6 +3911,7 @@ class Camera2RawController(
             preferences.setAntiBlurMinShutterSpeed(key, item.antiBlurMinShutterNs)
         }
         preferences.setActiveProfileName(name)
+        saveActivePresetSlot(null)
 
         val currentLensKey = _uiState.value.selectedLens?.uniqueKey ?: "default"
         val newMaxIso = preferences.getMaxAutoIso(currentLensKey)
@@ -3869,6 +3920,7 @@ class Camera2RawController(
         _uiState.update {
             it.copy(
                 activeProfileName = name,
+                activeQuickPresetSlot = null,
                 maxAutoIsoLimit = newMaxIso,
                 antiBlurMinShutterSpeedNs = newAntiBlur
             )
@@ -3912,9 +3964,11 @@ class Camera2RawController(
     fun resetAllLimitsToDefault() {
         val keys = _uiState.value.availableLenses.map { it.uniqueKey }
         preferences.resetAllLensLimits(keys)
+        saveActivePresetSlot(null)
         _uiState.update {
             it.copy(
                 activeProfileName = null,
+                activeQuickPresetSlot = null,
                 maxAutoIsoLimit = 0,
                 antiBlurMinShutterSpeedNs = 0L
             )
@@ -3924,12 +3978,13 @@ class Camera2RawController(
 
     fun closeCamera() {
         try {
+            // Before the torch goes off: cancelling the timer gives the torch back when it is switched on
+            cancelTimer()
             rearTorchCameraId?.let { torchId ->
                 try {
                     cameraManager.setTorchMode(torchId, false)
                 } catch (_: Exception) {}
             }
-            cancelTimer()
             aeLockJob?.cancel()
             exposureCountdownJob?.cancel()
             captureSession?.close()
@@ -3938,6 +3993,10 @@ class Camera2RawController(
             cameraDevice = null
             rawImageReader?.close()
             rawImageReader = null
+            // A photo being exposed won't arrive any more: a series must not wait for it
+            stillCaptureDeferred?.let { capture ->
+                if (capture.complete(Unit)) _uiState.update { it.copy(isCapturing = false, exposureCountdownText = null) }
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Error closing camera", e)
         }

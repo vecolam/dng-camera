@@ -95,6 +95,8 @@ class MainActivity : ComponentActivity() {
      */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+            // A held key repeats: only the first press counts, otherwise it would take photo after photo
+            if ((event?.repeatCount ?: 0) > 0) return true
             // A sleeping camera is only woken by the key, no photo is taken
             if (!cameraViewModel.wakeIfAsleep()) cameraViewModel.takePicture()
             return true

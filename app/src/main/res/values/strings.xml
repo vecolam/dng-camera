@@ -450,6 +450,7 @@
     <string name="error_focus_bracketing_af">Focus bracketing needs a lens with autofocus.</string>
     <string name="error_storage_full">Not enough storage (95 % safety limit reached).</string>
     <string name="error_timelapse_storage">Timelapse stopped: 95 % storage safety limit reached.</string>
+    <string name="error_timelapse_background">Timelapse stopped: the camera works only while the app is open.</string>
     <string name="error_raw_capture">RAW capture failed.</string>
     <string name="error_shutter">Shutter error: %1$s</string>
     <string name="error_dng_save">Saving the DNG failed: %1$s</string>
