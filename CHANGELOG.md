@@ -4,6 +4,8 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-22
+
 - The app no longer crashes when a timelapse meets nearly full storage; it shows the notice instead.
 - Bracketing, burst, focus series and timelapse wait for long exposures (over about 2.5 s) to finish, so photos are no longer lost or misnamed. A timelapse ends after the set duration even when the exposure is longer than the interval.
 - Holding a volume key takes one photo instead of repeating, and pressing the shutter during a series or an exposure no longer starts another one.
