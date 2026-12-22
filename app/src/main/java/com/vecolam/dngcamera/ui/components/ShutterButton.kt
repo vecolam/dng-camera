@@ -143,7 +143,7 @@ fun ShutterButton(
                                 committed = true
                             }
 
-                            // Sledovanie pohybu prsta
+                            // Follow the finger
                             while (true) {
                                 val target = currentTarget
                                 val event = if (!committed && target != null) {

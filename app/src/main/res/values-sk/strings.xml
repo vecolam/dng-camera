@@ -5,12 +5,6 @@
     <string name="camera_permission_required">DNG Camera potrebuje prístup ku kamere, aby mohla fotiť RAW snímky zo snímača.</string>
     <string name="camera_permission_rationale">Bez prístupu ku kamere nefunguje hľadáčik ani ukladanie DNG.</string>
     <string name="grant_permission">Povoliť kameru</string>
-    <string name="shutter_button_desc">Odfotiť RAW (DNG)</string>
-    <string name="switch_camera_desc">Prepnúť snímač</string>
-    <string name="ae_lock_badge">AE/AF ZÁMOK</string>
-    <string name="lens_front">Selfie</string>
-    <string name="dng_saved_format">Uložené: %1$s (%2$s)</string>
-    <string name="no_raw_cameras_found">V tomto telefóne sa nenašiel žiadny snímač s podporou RAW_SENSOR.</string>
 
     <!-- Common Actions & Units -->
     <string name="action_cancel">Zrušiť</string>
@@ -60,7 +54,6 @@
     <string name="viewfinder_loupe_far_desc">Ďaleko</string>
     <string name="viewfinder_preview_thumb_desc">Otvoriť náhľad fotky</string>
     <string name="viewfinder_timelapse_active">ČASOZBER BEŽÍ</string>
-    <string name="viewfinder_timelapse_shots">%1$d snímok</string>
     <string name="viewfinder_timelapse_elapsed">Uplynulo: %1$s</string>
     <string name="viewfinder_timelapse_remaining">Zostáva: %1$s</string>
     <string name="viewfinder_timelapse_unlimited">Trvanie: bez obmedzenia</string>
@@ -194,8 +187,7 @@
     <string name="modes_timer_blink_subtitle">LED kamery blikne pri každom pípnutí</string>
     <string name="modes_burst_title">Séria</string>
     <string name="modes_burst_shots">Snímky</string>
-    <string name="modes_burst_reset">NA 3</string>
-    <string name="modes_burst_value">%1$d snímok</string>
+    <string name="modes_burst_reset">NA 5</string>
     <string name="modes_aeb_title">Bracketing expozície (AEB)</string>
     <string name="modes_aeb_step_label">Krok EV (3 snímky)</string>
     <string name="modes_aeb_reset">NA ±1.0</string>
@@ -411,39 +403,49 @@
     <string name="guide_lenses_what_body">Telefóny často skrývajú ďalšie snímače alebo na blízko potichu prepnú na výrez z hlavného snímača. Táto karta určuje presný snímač za každým tlačidlom objektívu.\n\nPri prvom spustení DNG Camera objektívy nastaví sama, takže zvyčajne netreba nič meniť.</string>
 
     <string name="guide_lenses_how_title">Objektívy: ako s nimi pracovať</string>
-    <string name="guide_lenses_how_body">• Prepínač: zobrazí alebo skryje objektív v hľadáčiku.\n• Ťuknutím na objektív ho rozbalíte:\n  – Názov a snímač: premenovanie tlačidla, zmena snímača alebo odstránenie objektívu.\n  – Najbližšie zaostrenie (objektívy s AF): ako blízko môže zaostriť AF aj krúžok 1:1. Telefóny často hlásia opatrné minimum; vyskúšajte bližšie zaostrenie, ak je ostré, alebo ťuknite na Hodnota snímača a vrátite pôvodnú.\n  – Zmerať najbližšie zaostrenie / Zmerať znova (objektívy s AF): zmeria najbližší ostrý bod a voliteľne ciele (30 cm, 1 m, 5 m), aby lupa 1:1 ukazovala skutočné vzdialenosti. Každý krok sa dá preskočiť; Zrušiť meranie vráti hodnoty telefónu.\n  – Náhľad expozície: sila stmavenia náhľadu pre tento objektív (1.0× je fyzikálne).\n• Hľadať snímače: zoznam dostupných snímačov vrátane skrytých. Uprednostnite PRIAMO (vždy ten snímač) pred AUTO (telefón môže prepínať).\n• + Pridať podľa ID: ručne pridá snímač, ktorý hľadanie nenašlo.\n• Obnoviť automatické nastavenie: zahodí vaše zmeny objektívov.\n\nV lupe ~ znamená odhad výrobcu a ≈ len hrubý údaj.</string>
+    <string name="guide_lenses_how_body">• Prepínač: zobrazí alebo skryje objektív v hľadáčiku.\n• Ťuknutím na objektív ho rozbalíte:\n  – Názov a snímač: premenovanie tlačidla, zmena snímača alebo odstránenie objektívu.\n  – Najbližšie zaostrenie (objektívy s AF): ako blízko môže zaostriť AF aj krúžok 1:1. Telefóny často hlásia opatrné minimum; vyskúšajte bližšie zaostrenie, ak je ostré, alebo ťuknite na Hodnota snímača a vrátite pôvodnú.\n  – Zmerať najbližšie zaostrenie / Zmerať znova (objektívy s AF): otočte krúžok 1:1 na najbližší bod, ktorý je ešte ostrý, a zadajte jeho vzdialenosť od objektívu, aby lupa 1:1 ukazovala skutočné vzdialenosti. Zrušiť meranie vráti hodnoty telefónu.\n  – Náhľad expozície: sila stmavenia náhľadu pre tento objektív (1.0× je fyzikálne).\n• Hľadať snímače: zoznam dostupných snímačov vrátane skrytých. Uprednostnite PRIAMO (vždy ten snímač) pred AUTO (telefón môže prepínať).\n• + Pridať podľa ID: ručne pridá snímač, ktorý hľadanie nenašlo.\n• Obnoviť automatické nastavenie: zahodí vaše zmeny objektívov.\n\nV lupe ~ znamená odhad výrobcu a ≈ len hrubý údaj.</string>
 
     <string name="guide_timelapse_title">Časozber</string>
     <string name="guide_timelapse_body">Fotí RAW v nastavenom intervale so zaostrením a expozíciou zamknutými na začiatku. Interval a najdlhšie trvanie nastavíte v Nastavenia &gt; Režimy.\n\nPo 10 s obrazovka sčernie, aby šetrila batériu, a ukazuje stav batérie a čas (ťuknutím ju prebudíte). Stlačením spúšte časozber zastavíte, inak skončí sám pri zaplnení úložiska na 95 %.</string>
 
     <string name="guide_general_title">Všeobecné nastavenia</string>
-    <string name="guide_general_body">• Min. jas obrazovky: zamknuté drží pevný jas; odomknuté dodrží minimum len v tme a cez deň použije automatický jas.\n• Stlmiť a uspať po: bez dotyku stlmí obrazovku a o 30 s neskôr uspí kameru (prebudíte ťuknutím alebo tlačidlom hlasitosti). Nikdy nepreruší fotenie, samospúšť ani časozber.\n• Language, Veľkosť písma a Otáčanie obrazovky: jazyk appky, veľkosť textu (Normálne/Veľké) a pevná orientácia ovládania (uložené DNG majú vždy orientáciu podľa snímača polohy).\n• Zvuk a vibrácie: vibrácie tlačidiel a posuvníkov, ťukanie krúžku zaostrenia, cvaknutie uzávierky a bliknutie pri fotení zapnete každé zvlášť.\n• Skratka v tme: po oneskorení v tme ukáže tlačidlo na inú appku na fotenie (pod prahom EV alebo nad zvoleným ISO v plnom Auto).\n• Varovanie pred rozmazaním: červená ikona upozorní na čas príliš dlhý na fotenie z ruky; ťuknutím vyberiete bezpečnejšiu predvoľbu alebo Auto.\n• Varovanie expozície: EV sčervenie nad vaším prahom; voliteľná simulácia expozície v náhľade prispôsobí jas hľadáčika a lupy fotke.\n• Vinetácia: zosvetlenie rohov len v náhľade (DNG zostáva na väčšine telefónov bez korekcie).\n• Záloha, Návod a Záznamy sú na konci karty Všeobecné.</string>
+    <string name="guide_general_body">• Min. jas obrazovky: zamknuté drží pevný jas; odomknuté dodrží minimum len v tme a cez deň použije automatický jas.\n• Stlmiť a uspať po: bez dotyku stlmí obrazovku a o 30 s neskôr uspí kameru (prebudíte ťuknutím alebo tlačidlom hlasitosti). Nikdy nepreruší fotenie, samospúšť ani časozber.\n• Language, Veľkosť písma a Otáčanie obrazovky: jazyk appky, veľkosť textu (Normálne/Veľké) a pevná orientácia ovládania (uložené DNG majú vždy orientáciu podľa snímača polohy).\n• Zvuk a vibrácie: vibrácie tlačidiel a posuvníkov, ťukanie krúžku zaostrenia, cvaknutie uzávierky a bliknutie pri fotení zapnete každé zvlášť.\n• Skratka v tme: po oneskorení v tme ukáže tlačidlo na inú appku na fotenie (pod prahom EV alebo nad zvoleným ISO v plnom Auto).\n• Varovanie pred rozmazaním: červená ikona upozorní na čas príliš dlhý na fotenie z ruky; ťuknutím vyberiete bezpečnejšiu predvoľbu alebo Auto.\n• Varovanie expozície: EV sčervenie nad vaším prahom; voliteľná simulácia expozície v náhľade prispôsobí jas hľadáčika a lupy fotke.\n• Vinetácia: zosvetlenie rohov len v náhľade (DNG zostáva na väčšine telefónov bez korekcie).\n• Ukladanie: priečinok fotiek a začiatok názvov súborov.\n• Záloha, Návod a Záznamy sú na konci karty Všeobecné.</string>
 
     <string name="guide_viewer_title">Kontrola a úprava fotiek</string>
-    <string name="guide_viewer_body">Ťuknutím na miniatúru zobrazíte poslednú fotku, potiahnutím doľava alebo doprava listujete fotkami z tohto spustenia. Ťuknutie priblíži miesto ťuknutia: prispôsobené, 100 %, 200 % a späť na prispôsobené. Môžete aj roztiahnuť prstami a ťahať. Lupa vpravo dole ukazuje priblíženie (100 % = jeden bod fotky na jeden bod obrazovky).\n\nZdieľať otvorí DNG v Lightroome alebo inom editore, ikona kamery vráti hľadáčik. Ak appku opustíte na viac ako minútu, vráti sa automaticky na kameru.\n\nTento náhľad slúži na kontrolu zaostrenia a expozície, farby sa môžu líšiť od editora. Prvý náhľad môže chvíľu trvať; ďalšie sa pripravujú na pozadí (okrem časozberu) a pri zatvorení appky sa vymažú, vaše DNG zostanú.</string>
+    <string name="guide_viewer_body">Ťuknutím na miniatúru zobrazíte poslednú fotku, potiahnutím doľava alebo doprava listujete fotkami z tohto spustenia. Ťuknutie priblíži miesto ťuknutia: prispôsobené, 100 %, 200 % a späť na prispôsobené. Môžete aj roztiahnuť prstami a ťahať. Lupa vpravo dole ukazuje priblíženie (100 % = jeden bod fotky na jeden bod obrazovky).\n\nOtvoriť v editore (ikona posuvníkov) otvorí DNG v Lightroome alebo inom editore, ikona kamery vráti hľadáčik. Ak appku opustíte na viac ako minútu, vráti sa automaticky na kameru.\n\nTento náhľad slúži na kontrolu zaostrenia a expozície, farby sa môžu líšiť od editora. Prvý náhľad môže chvíľu trvať; ďalšie sa pripravujú na pozadí (okrem časozberu) a pri zatvorení appky sa vymažú, vaše DNG zostanú.</string>
 
     <string name="guide_troubleshooting_title">Niečo nefunguje?</string>
     <string name="guide_troubleshooting_body">Otvorte Nastavenia &gt; Všeobecné &gt; Záznamy a ťuknutím na Zdieľať pošlite diagnostický záznam. Ak náhľad zamrzne, appka kameru reštartuje sama.</string>
 
     <!-- Messages from the camera -->
-    <string name="error_previous_crash">Predchádzajúci pád: %1$s</string>
-    <string name="error_camera_detection">Zisťovanie kamier zlyhalo: %1$s</string>
+    <string name="error_previous_crash">Appka sa minule nečakane zatvorila. Podrobnosti sú v Nastavenia &gt; Všeobecné &gt; Záznamy.</string>
+    <string name="error_camera_detection">Kamery sa nepodarilo zistiť. Spustite appku znova.</string>
     <string name="error_camera_not_responding">Kamera prestala odpovedať. Otvorte appku znova.</string>
     <string name="error_lens_hidden">%1$s v tomto telefóne nedáva obraz, preto sa skryl. Znova ho zapnete v Nastavenia &gt; Objektívy.</string>
-    <string name="error_camera_open">Kameru sa nepodarilo otvoriť: %1$s</string>
-    <string name="error_camera">Chyba kamery: %1$s</string>
+    <string name="error_camera_open">Kameru sa nepodarilo otvoriť. Zatvorte iné appky, ktoré ju používajú, a skúste to znova.</string>
     <string name="error_preview_setup">Náhľad sa nepodarilo pripraviť.</string>
     <string name="error_focus_bracketing_af">Bracketing zaostrenia potrebuje objektív s automatickým zaostrovaním.</string>
     <string name="error_storage_full">Málo miesta (dosiahnutý bezpečnostný limit 95 %).</string>
     <string name="error_timelapse_storage">Časozber sa zastavil: dosiahnutý bezpečnostný limit úložiska 95 %.</string>
     <string name="error_timelapse_background">Časozber sa zastavil: kamera funguje, len kým je appka otvorená.</string>
-    <string name="error_raw_capture">Snímanie RAW zlyhalo.</string>
-    <string name="error_shutter">Chyba spúšte: %1$s</string>
-    <string name="error_dng_save">Uloženie DNG zlyhalo: %1$s</string>
+    <string name="error_raw_capture">Fotku sa nepodarilo urobiť. Skúste to znova.</string>
+    <string name="error_dng_save">Fotku sa nepodarilo uložiť. Skontrolujte voľné miesto a skúste to znova.</string>
     <string name="calibration_error_no_points">Uložte aspoň jeden bod.</string>
     <string name="calibration_error_inconsistent">Body k sebe nesedia: bližšia vzdialenosť musí mať vyššiu hodnotu telefónu. Kalibráciu zopakujte.</string>
     <string name="backup_restored">Záloha obnovená.</string>
     <string name="backup_restored_other_phone">Záloha obnovená. Pochádza z %1$s, preto sa kalibrácie objektívov neobnovili: objektívy v tomto telefóne kalibrujte znova.</string>
     <string name="import_not_dng_camera_file">Toto nie je profil limitov ani záloha z DNG Camera.</string>
     <string name="import_unreadable">Súbor sa nedá prečítať: %1$s</string>
+    <plurals name="shot_count">
+        <item quantity="one">%1$d snímka</item>
+        <item quantity="few">%1$d snímky</item>
+        <item quantity="many">%1$d snímky</item>
+        <item quantity="other">%1$d snímok</item>
+    </plurals>
+    <plurals name="raw_photo_count">
+        <item quantity="one">%1$d fotka RAW</item>
+        <item quantity="few">%1$d fotky RAW</item>
+        <item quantity="many">%1$d fotky RAW</item>
+        <item quantity="other">%1$d fotiek RAW</item>
+    </plurals>
 </resources>

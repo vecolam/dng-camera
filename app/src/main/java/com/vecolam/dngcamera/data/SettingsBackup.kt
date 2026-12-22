@@ -125,7 +125,7 @@ object SettingsBackup {
         context.deleteSharedPreferences(LEGACY_PREFS_LIMITS)
     }
 
-    // ---------- Profily limitov ----------
+    // ---------- Limit profiles ----------
 
     fun limitsProfileToJson(p: LimitsProfile): JSONObject {
         val obj = JSONObject()

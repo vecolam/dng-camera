@@ -196,10 +196,6 @@ object CameraUtils {
         return lens * far
     }
 
-    /** Base Focus bracketing step in diopters (a tele lens has a narrower depth of field). */
-    const val FOCUS_STEP_TELE_DPT = 0.10f
-    const val FOCUS_STEP_DEFAULT_DPT = 0.30f
-
     /**
      * Three focus distances for Focus bracketing: closer, middle, farther (in diopters).
      * The closer one is limited by the lens's closest focus, the farther one by infinity (0 dpt).

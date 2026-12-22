@@ -135,6 +135,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.TextStyle
@@ -843,7 +844,7 @@ private fun CameraContent(
                     }
 
                     Text(
-                        text = stringResource(R.string.viewfinder_timelapse_shots, uiState.timelapseShotCount),
+                        text = pluralStringResource(R.plurals.shot_count, uiState.timelapseShotCount, uiState.timelapseShotCount),
                         color = Color.White,
                         fontSize = if (isLandscape) 26.sp else 32.sp,
                         fontWeight = FontWeight.Bold,

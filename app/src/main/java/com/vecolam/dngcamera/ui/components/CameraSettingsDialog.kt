@@ -140,6 +140,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.vecolam.dngcamera.R
 import com.vecolam.dngcamera.camera.CameraDiagnostics
@@ -453,7 +454,7 @@ fun CameraSettingsDialog(
             }
 
             val body: @Composable (Modifier) -> Unit = { bodyModifier ->
-                // ===== Obsah karty =====
+                // ===== Tab content =====
                 Column(
                     modifier = bodyModifier
                         .then(if (selectedTab == SettingsTab.LENSES) Modifier else Modifier.verticalScroll(tabScrollState))
@@ -848,7 +849,7 @@ private fun LimitsDiff(lenses: List<CameraSensorInfo>, old: Map<String, LensLimi
 }
 
 // =====================================================================
-// Karty
+// Tabs
 // =====================================================================
 
 @Composable
@@ -1569,27 +1570,27 @@ private fun ModesTab(
         }
     }
 
-    ExpandableSection(sections, "burst", stringResource(R.string.modes_burst_title), stringResource(R.string.modes_burst_value, burstCount)) {
+    ExpandableSection(sections, "burst", stringResource(R.string.modes_burst_title), pluralStringResource(R.plurals.shot_count, burstCount, burstCount)) {
         SettingsCard(verticalPadding = 10.dp) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.modes_burst_shots), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text(
                     text = stringResource(R.string.modes_burst_reset),
-                    color = if (burstCount != 3) RawAmber else DimText,
+                    color = if (burstCount != 5) RawAmber else DimText,
                     fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .clickable { onChangeBurstCount(3) }
+                        .clickable { onChangeBurstCount(5) }
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.modes_burst_value, burstCount), color = RawAmber, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                Text(pluralStringResource(R.plurals.shot_count, burstCount, burstCount), color = RawAmber, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
             }
             Spacer(modifier = Modifier.height(8.dp))
             ChipRow(
                 items = listOf(2, 3, 4, 5),
                 isSelected = { burstCount == it },
-                label = { context.getString(R.string.modes_burst_value, it) },
+                label = { context.resources.getQuantityString(R.plurals.shot_count, it, it) },
                 onClick = onChangeBurstCount,
                 spread = true
             )

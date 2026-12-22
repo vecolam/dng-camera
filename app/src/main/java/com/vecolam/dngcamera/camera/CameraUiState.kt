@@ -110,7 +110,7 @@ data class CameraUiState(
     val exposureTimeFormatted: String = "--",
     val exposureTimeNs: Long? = null,
     
-    // AE / AF Lock stavy
+    // AE / AF lock states
     val isAeLocked: Boolean = false,
     val isAfLocked: Boolean = false,
     val isFocused: Boolean = false,
@@ -166,7 +166,7 @@ data class CameraUiState(
     // Numeric display of the exposure deviation (EV)
     val evOffsetFormatted: String = "±0.0 EV",
 
-    // 3 quick limit presets for all lenses
+    // Quick limit presets for all lenses
     val quickPresets: List<QuickPreset> = listOf(
         QuickPreset(1, "Preset 1", emptyMap()),
         QuickPreset(2, "Preset 2", emptyMap()),
@@ -193,7 +193,7 @@ data class CameraUiState(
     // Self-timer
     val timerDurationSeconds: Int = 1,                 // 1 to 60 seconds (value for SelfTimer.CUSTOM)
     val selfTimer: SelfTimer = SelfTimer.OFF,          // not remembered: always OFF after start
-    val focusBracketStepMultiplier: Float = 1f,        // Fine 0.5 / Normal 1 / Wide 2
+    val focusBracketStepMultiplier: Float = 1f,        // 0.2 (fine) to 2.5 (wide)
     val timerRemainingSeconds: Int? = null,            // Remaining countdown seconds shown in the shutter
     val isTimerRunning: Boolean = false,
     val isTimerBeepEnabled: Boolean = true,
@@ -203,8 +203,8 @@ data class CameraUiState(
     val bracketingEvStep: Float = 1.0f,                // Exposure shift step in EV (e.g. 0.3, 0.7, 1.0, 1.5, 2.0, 3.0)
 
     // Timelapse / intervalometer
-    val timelapseIntervalSeconds: Int = 3,             // 3 to 10 seconds
-    val timelapseDurationMinutes: Int = 0,             // 0 = Neobmedzene, 5, 15, 30, 60, 120 min
+    val timelapseIntervalSeconds: Int = 3,             // 1 second to 10 minutes
+    val timelapseDurationMinutes: Int = 0,             // 0 = unlimited, otherwise 1 to 240 min
     val timelapseShotCount: Int = 0,                   // Number of photos taken
     val isTimelapseRunning: Boolean = false,
     val isTimelapseOledDimmed: Boolean = false,        // Power-saving black dimming of the OLED display

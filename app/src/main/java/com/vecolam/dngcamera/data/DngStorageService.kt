@@ -56,6 +56,8 @@ class DngStorageService(private val context: Context) {
             val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             PhotoFileName.build(context, timestamp)
         }
+        // Set until the photo is completely written, so a failed save leaves no empty entry in the gallery
+        var unfinishedUri: android.net.Uri? = null
         val tempFile = File(context.cacheDir, "temp_raw_${System.currentTimeMillis()}.dng")
 
         try {
@@ -143,6 +145,7 @@ class DngStorageService(private val context: Context) {
 
             val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
                 ?: throw IllegalStateException("Could not create the MediaStore entry")
+            unfinishedUri = uri
 
             contentResolver.openOutputStream(uri, "wt")?.use { os ->
                 tempFile.inputStream().use { input ->
@@ -157,6 +160,8 @@ class DngStorageService(private val context: Context) {
                 }
                 contentResolver.update(uri, finishValues, null, null)
             }
+
+            unfinishedUri = null
 
             val formattedSize = formatFileSize(fileSize)
             Log.d(TAG, "DNG saved: $fileName ($formattedSize), profile: $profileName")
@@ -175,6 +180,7 @@ class DngStorageService(private val context: Context) {
             )
         } catch (e: Exception) {
             Log.e(TAG, "Writing the RAW DNG failed", e)
+            unfinishedUri?.let { try { context.contentResolver.delete(it, null, null) } catch (_: Exception) {} }
             Result.failure(e)
         } finally {
             try { image.close() } catch (e: Exception) { Log.w(TAG, "Closing the Image buffer failed", e) }

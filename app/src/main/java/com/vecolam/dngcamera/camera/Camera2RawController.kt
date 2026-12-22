@@ -214,10 +214,6 @@ class Camera2RawController(
         ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
     } catch (_: Exception) { null }
 
-    private val shutterSound = android.media.MediaActionSound().apply {
-        try { load(android.media.MediaActionSound.SHUTTER_CLICK) } catch (_: Exception) {}
-    }
-
     var currentDeviceOrientationDegrees: Int = 0
         private set
 
@@ -287,7 +283,8 @@ class Camera2RawController(
         if (crashPrefs.getBoolean("has_crashed_last_time", false)) {
             val errorMsg = crashPrefs.getString("last_crash_message", "Unknown error") ?: "Unknown crash event"
             crashPrefs.edit().putBoolean("has_crashed_last_time", false).apply()
-            _uiState.update { it.copy(errorMessage = text(R.string.error_previous_crash, errorMsg)) }
+            CameraDiagnostics.log("CRASH", "Previous crash: $errorMsg")
+            _uiState.update { it.copy(errorMessage = text(R.string.error_previous_crash)) }
         }
 
         CameraDiagnostics.init(context)
@@ -674,7 +671,8 @@ class Camera2RawController(
             val estimatedShots = (safeBytesForRaw / avgDngBytes).toInt()
 
             val gbFree = safeBytesForRaw / (1024.0 * 1024.0 * 1024.0)
-            val formatted = String.format(Locale.US, "%.1f GB (≈ %d RAW photos)", gbFree, estimatedShots)
+            val photos = AppLanguage.wrap(context).resources.getQuantityString(R.plurals.raw_photo_count, estimatedShots, estimatedShots)
+            val formatted = String.format(Locale.US, "%.1f GB (≈ %s)", gbFree, photos)
 
             _uiState.update {
                 it.copy(
@@ -946,7 +944,8 @@ class Camera2RawController(
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error detecting cameras", e)
-            _uiState.update { it.copy(errorMessage = text(R.string.error_camera_detection, e.message ?: "")) }
+            CameraDiagnostics.log("ERROR", "Camera detection failed: $e")
+            _uiState.update { it.copy(errorMessage = text(R.string.error_camera_detection)) }
         }
     }
 
@@ -1487,7 +1486,8 @@ class Camera2RawController(
 
         } catch (e: Exception) {
             Log.e(TAG, "Error opening camera ${lens.id}", e)
-            _uiState.update { it.copy(errorMessage = text(R.string.error_camera_open, e.message ?: "")) }
+            CameraDiagnostics.log("ERROR", "Opening camera ${lens.id} failed: $e")
+            _uiState.update { it.copy(errorMessage = text(R.string.error_camera_open)) }
         }
     }
 
@@ -1528,8 +1528,9 @@ class Camera2RawController(
                 }
             }, backgroundHandler)
         } catch (e: Exception) {
+            CameraDiagnostics.log("ERROR", "Opening camera $cameraIdToOpen failed: $e")
             if (onFail != null) onFail()
-            else _uiState.update { it.copy(errorMessage = text(R.string.error_camera, e.message ?: "")) }
+            else _uiState.update { it.copy(errorMessage = text(R.string.error_camera_open)) }
         }
     }
 
@@ -3615,7 +3616,6 @@ class Camera2RawController(
         stillCaptureStartedAtMs = android.os.SystemClock.elapsedRealtime()
 
         if (state.isShutterSoundEnabled) {
-            try { shutterSound.play(android.media.MediaActionSound.SHUTTER_CLICK) } catch (_: Exception) {}
             onShutterFeedback()
         }
 
@@ -3804,8 +3804,9 @@ class Camera2RawController(
 
         } catch (e: Exception) {
             Log.e(TAG, "Error capturing RAW", e)
+            CameraDiagnostics.log("ERROR", "RAW capture failed: $e")
             exposureCountdownJob?.cancel()
-            _uiState.update { it.copy(isCapturing = false, exposureCountdownText = null, errorMessage = text(R.string.error_shutter, e.message ?: "")) }
+            _uiState.update { it.copy(isCapturing = false, exposureCountdownText = null, errorMessage = text(R.string.error_raw_capture)) }
             stillCaptureDeferred?.complete(Unit)
         }
     }
@@ -3859,7 +3860,7 @@ class Camera2RawController(
                 CameraDiagnostics.logDngSaveBenchmark(isSuccess = false, errorMessage = err.message)
                 _uiState.update {
                     it.copy(
-                        errorMessage = text(R.string.error_dng_save, err.message ?: ""),
+                        errorMessage = text(R.string.error_dng_save),
                         isCapturing = false,
                         exposureCountdownText = null
                     )

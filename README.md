@@ -13,14 +13,14 @@ Photos are saved to `DCIM/DNG Camera`.
 - **RAW only.** Each shot is one DNG frame with the phone's color calibration and lens metadata.
 - **Exposure control.** Manual ISO and shutter speed, or auto with per-lens limits (highest auto ISO, slowest shutter). Six quick presets and named limit profiles switch the limits in one tap.
 - **Focus.** Tap to focus, long-press to lock focus, exposure and white balance. A 1:1 loupe with a manual focus ring and a distance readout helps you check focus.
-- **Lenses.** Every camera the phone lets apps open, including some hidden ones. You can set the closest focus distance and calibrate distances for each lens.
+- **Lenses.** Every camera the phone lets apps open, including some hidden ones. You can set or measure the closest focus distance of each lens.
 - **Capture modes.** Self-timer, burst, exposure bracketing (AEB), focus bracketing and timelapse.
 - **Helpers.**
   - A shake warning when the shutter is too slow to hold by hand.
   - A shortcut to another camera app in very low light.
   - Screen dimming and camera sleep when idle.
-- **Viewer.** Zoom to 100 % with a tap, swipe through recent shots and open a photo in your editor.
-- **Settings.** Full backup and restore of all settings, and a larger text option.
+- **Viewer.** Zoom to 100 % and 200 % with a tap, swipe through recent shots and open a photo in your editor.
+- **Settings.** English and Slovak, your own start of file names, full backup and restore of all settings, and a larger text option.
 - **Privacy.** The app has no internet permission, no ads and no tracking.
 
 ## What it doesn't do
@@ -55,7 +55,7 @@ Your phone isn't listed? Try it and [send a phone report](../../issues/new/choos
 - Some phones give RAW images only to their own camera app. DNG Camera then shows a notice instead of the viewfinder.
 - RAW files are large and need a RAW editor. Some gallery apps show only a small preview of a DNG.
 - The viewfinder can show how dark or bright the photo will come out, but only approximately. In the 1:1 loupe this works on Android 13 and newer.
-- Focus distances are only as accurate as the data the phone reports. Calibrating each lens in *Settings > Lenses* makes them more precise.
+- Focus distances are only as accurate as the data the phone reports. Measuring the closest focus of each lens in *Settings > Lenses* makes them more precise.
 - Not tested on tablets and foldable phones.
 
 ## Install

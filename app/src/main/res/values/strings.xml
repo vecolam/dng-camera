@@ -4,15 +4,6 @@
     <string name="camera_permission_required">DNG Camera requires camera permission to capture RAW sensor photos.</string>
     <string name="camera_permission_rationale">Without camera permission, the viewfinder and DNG RAW capture cannot operate.</string>
     <string name="grant_permission">Grant Camera Permission</string>
-    <string name="shutter_button_desc">Capture RAW DNG Photo</string>
-    <string name="switch_camera_desc">Switch Camera Sensor</string>
-    <string name="ae_lock_badge">AE/AF LOCK</string>
-    <string name="lens_ultra_wide" translatable="false">UW</string>
-    <string name="lens_wide" translatable="false">1x</string>
-    <string name="lens_telephoto" translatable="false">3x</string>
-    <string name="lens_front">Selfie</string>
-    <string name="dng_saved_format">Saved: %1$s (%2$s)</string>
-    <string name="no_raw_cameras_found">No camera sensors supporting RAW_SENSOR were found on this device.</string>
 
     <!-- Common Actions & Units -->
     <string name="action_cancel">Cancel</string>
@@ -68,7 +59,6 @@
     <string name="viewfinder_loupe_far_desc">Far</string>
     <string name="viewfinder_preview_thumb_desc">Open photo preview</string>
     <string name="viewfinder_timelapse_active">TIMELAPSE ACTIVE</string>
-    <string name="viewfinder_timelapse_shots">%1$d shots</string>
     <string name="viewfinder_timelapse_elapsed">Elapsed: %1$s</string>
     <string name="viewfinder_timelapse_remaining">Remaining: %1$s</string>
     <string name="viewfinder_timelapse_unlimited">Duration: unlimited</string>
@@ -203,8 +193,7 @@
     <string name="modes_timer_blink_subtitle">Blink camera LED with each beep</string>
     <string name="modes_burst_title">Burst</string>
     <string name="modes_burst_shots">Shots</string>
-    <string name="modes_burst_reset">RESET (3)</string>
-    <string name="modes_burst_value">%1$d shots</string>
+    <string name="modes_burst_reset">RESET (5)</string>
     <string name="modes_aeb_title">Exposure bracketing (AEB)</string>
     <string name="modes_aeb_step_label">EV step (3 shots)</string>
     <string name="modes_aeb_reset">RESET (±1.0)</string>
@@ -425,39 +414,45 @@
     <string name="guide_lenses_what_body">Phones often hide extra camera sensors or silently switch to cropping the main sensor at close range. This tab lets you pick the exact sensor behind each lens button.\n\nOn first launch, DNG Camera sets up your lenses automatically, so you usually don\'t need to change anything.</string>
 
     <string name="guide_lenses_how_title">Lenses: how to use it</string>
-    <string name="guide_lenses_how_body">• Switch: shows or hides a lens in the viewfinder.\n• Tap a lens to expand:\n  – Name &amp; sensor: rename the button, switch sensor, or remove the lens.\n  – Closest focus (AF lenses): limits how close AF and the 1:1 ring can focus. Phones often report a cautious minimum; test closer focus if sharp, or tap Use sensor value to revert.\n  – Measure closest focus / Measure again (AF lenses): measure the nearest sharp point and optional targets (30 cm, 1 m, 5 m) so the 1:1 loupe shows real distances. Any step can be skipped; Reset measurement restores phone defaults.\n  – Exposure preview: adjusts preview darkening strength for this lens (1.0× is physical).\n• Scan sensors: lists available sensors, including hidden ones. Prefer DIRECT (locked to that sensor) over AUTO (phone may switch).\n• + Add by ID: manually add a sensor not listed by Scan sensors.\n• Reset to automatic setup: discards custom lens changes.\n\nIn the loupe, ~ means manufacturer estimate and ≈ means rough guide.</string>
+    <string name="guide_lenses_how_body">• Switch: shows or hides a lens in the viewfinder.\n• Tap a lens to expand:\n  – Name &amp; sensor: rename the button, switch sensor, or remove the lens.\n  – Closest focus (AF lenses): limits how close AF and the 1:1 ring can focus. Phones often report a cautious minimum; test closer focus if sharp, or tap Use sensor value to revert.\n  – Measure closest focus / Measure again (AF lenses): turn the 1:1 ring to the nearest point that is still sharp and enter its distance from the lens, so the 1:1 loupe shows real distances. Reset measurement restores phone defaults.\n  – Exposure preview: adjusts preview darkening strength for this lens (1.0× is physical).\n• Scan sensors: lists available sensors, including hidden ones. Prefer DIRECT (locked to that sensor) over AUTO (phone may switch).\n• + Add by ID: manually add a sensor not listed by Scan sensors.\n• Reset to automatic setup: discards custom lens changes.\n\nIn the loupe, ~ means manufacturer estimate and ≈ means rough guide.</string>
 
     <string name="guide_timelapse_title">Timelapse</string>
     <string name="guide_timelapse_body">Captures RAW photos at a set interval with focus and exposure locked at the start. Set interval and max duration in Settings &gt; Modes.\n\nAfter 10 s the screen turns black to save battery while showing battery and time (tap to wake). Press the shutter to stop, or it stops automatically at 95% storage use.</string>
 
     <string name="guide_general_title">General settings</string>
-    <string name="guide_general_body">• Min screen brightness: locked keeps a fixed brightness; unlocked enforces the minimum only in the dark and uses auto brightness in daylight.\n• Dim and sleep after: dims the screen when idle and sleeps the camera 30 s later (tap screen or press volume to wake). Never interrupts captures, timer, or timelapse.\n• Text size &amp; Screen rotation: scale UI text (Normal/Large) and lock control orientation (saved DNG photos always use the orientation sensor).\n• Sound and haptics: toggle button/slider haptics, focus ring ticks, shutter click, and capture blink independently.\n• Low-light shortcut: shows a button to open another camera app after a delay when too dark (below EV threshold, or above chosen ISO in full Auto).\n• Shake warning: red icon warns when shutter speed is slow for handheld shooting; tap to pick a safer preset or Auto.\n• Exposure warning: turns EV red past your threshold; optional Simulate exposure in preview matches shot brightness in viewfinder and loupe.\n• Vignetting: toggles corner brightening in preview only (DNG stays uncorrected on most phones).\n• Backup, Help, and Logs are at the bottom of General.</string>
+    <string name="guide_general_body">• Min screen brightness: locked keeps a fixed brightness; unlocked enforces the minimum only in the dark and uses auto brightness in daylight.\n• Dim and sleep after: dims the screen when idle and sleeps the camera 30 s later (tap screen or press volume to wake). Never interrupts captures, timer, or timelapse.\n• Language, Text size &amp; Screen rotation: choose the app language, scale UI text (Normal/Large) and lock control orientation (saved DNG photos always use the orientation sensor).\n• Sound and haptics: toggle button/slider haptics, focus ring ticks, shutter click, and capture blink independently.\n• Low-light shortcut: shows a button to open another camera app after a delay when too dark (below EV threshold, or above chosen ISO in full Auto).\n• Shake warning: red icon warns when shutter speed is slow for handheld shooting; tap to pick a safer preset or Auto.\n• Exposure warning: turns EV red past your threshold; optional Simulate exposure in preview matches shot brightness in viewfinder and loupe.\n• Vignetting: toggles corner brightening in preview only (DNG stays uncorrected on most phones).\n• Saving: the photo folder and the start of file names.\n• Backup, Help, and Logs are at the bottom of General.</string>
 
     <string name="guide_viewer_title">Checking and editing photos</string>
-    <string name="guide_viewer_body">Tap the thumbnail to view your latest shot, and swipe left or right to browse photos from this session. A tap zooms into the tapped spot: fitted, 100%, 200% and back to fitted. You can also pinch and drag. The magnifier at the bottom right shows the zoom (100% = one photo pixel per screen pixel).\n\nTap Share to open the DNG in Lightroom or another editor, or the camera icon to return. Leaving the app for over a minute returns to the camera automatically.\n\nThis preview is for checking focus and exposure—colors may differ from your editor. The first preview can take a moment; others prepare in the background (except Timelapse) and are cleared when the app closes while your DNGs stay.</string>
+    <string name="guide_viewer_body">Tap the thumbnail to view your latest shot, and swipe left or right to browse photos from this session. A tap zooms into the tapped spot: fitted, 100%, 200% and back to fitted. You can also pinch and drag. The magnifier at the bottom right shows the zoom (100% = one photo pixel per screen pixel).\n\nTap Open in editor (the sliders icon) to open the DNG in Lightroom or another editor, or the camera icon to return. Leaving the app for over a minute returns to the camera automatically.\n\nThis preview is for checking focus and exposure—colors may differ from your editor. The first preview can take a moment; others prepare in the background (except Timelapse) and are cleared when the app closes while your DNGs stay.</string>
 
     <string name="guide_troubleshooting_title">Something does not work?</string>
     <string name="guide_troubleshooting_body">Open Settings &gt; General &gt; Logs and tap Share to send the diagnostic log. If the preview freezes, the app automatically restarts the camera.</string>
 
     <!-- Messages from the camera -->
-    <string name="error_previous_crash">Previous crash: %1$s</string>
-    <string name="error_camera_detection">Camera detection failed: %1$s</string>
+    <string name="error_previous_crash">The app closed unexpectedly last time. Details are in Settings &gt; General &gt; Logs.</string>
+    <string name="error_camera_detection">The cameras could not be detected. Restart the app.</string>
     <string name="error_camera_not_responding">The camera stopped responding. Reopen the app.</string>
     <string name="error_lens_hidden">%1$s gives no image on this phone and was hidden. You can turn it on again in Settings &gt; Lenses.</string>
-    <string name="error_camera_open">Could not open the camera: %1$s</string>
-    <string name="error_camera">Camera error: %1$s</string>
+    <string name="error_camera_open">The camera could not be opened. Close other apps that use it and try again.</string>
     <string name="error_preview_setup">Preview setup failed.</string>
     <string name="error_focus_bracketing_af">Focus bracketing needs a lens with autofocus.</string>
     <string name="error_storage_full">Not enough storage (95 % safety limit reached).</string>
     <string name="error_timelapse_storage">Timelapse stopped: 95 % storage safety limit reached.</string>
     <string name="error_timelapse_background">Timelapse stopped: the camera works only while the app is open.</string>
-    <string name="error_raw_capture">RAW capture failed.</string>
-    <string name="error_shutter">Shutter error: %1$s</string>
-    <string name="error_dng_save">Saving the DNG failed: %1$s</string>
+    <string name="error_raw_capture">The photo could not be taken. Try again.</string>
+    <string name="error_dng_save">The photo could not be saved. Check the free storage and try again.</string>
     <string name="calibration_error_no_points">Save at least one point.</string>
     <string name="calibration_error_inconsistent">The points don\'t fit together: a nearer distance must give a higher phone value. Redo the calibration.</string>
     <string name="backup_restored">Backup restored.</string>
     <string name="backup_restored_other_phone">Backup restored. It comes from %1$s, so lens calibrations were not restored: calibrate the lenses on this phone again.</string>
     <string name="import_not_dng_camera_file">This is not a DNG Camera limit profile or backup file.</string>
     <string name="import_unreadable">The file can\'t be read: %1$s</string>
+    <plurals name="shot_count">
+        <item quantity="one">%1$d shot</item>
+        <item quantity="other">%1$d shots</item>
+    </plurals>
+    <plurals name="raw_photo_count">
+        <item quantity="one">%1$d RAW photo</item>
+        <item quantity="other">%1$d RAW photos</item>
+    </plurals>
 </resources>

@@ -10,6 +10,10 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 - Either a preset or a limit profile is active, never both, and resetting all limits leaves them both, so a later limit change no longer rewrites a saved preset.
 - A timelapse stops with a notice when you leave the app, instead of counting photos that were never taken.
 - The torch stays on after the self-timer blinks.
+- The shutter sound plays once per photo, not twice over itself.
+- A photo that could not be saved leaves no empty entry in the gallery.
+- Error notices say what to do; the technical details are in Logs.
+- Burst reset returns to the default 5 shots. Free storage and shot counts are properly translated, and the guide matches the current lens measuring, saving and viewer.
 
 ## [0.13.0] - 2026-12-07
 
