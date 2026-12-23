@@ -4,6 +4,8 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 
 ## [Unreleased]
 
+- The daily check for a new version runs when you first open the app on a given day, instead of a full 24 hours after the last check.
+
 ## [0.14.0] - 2026-12-22
 
 - The app checks GitHub once a day for a new version: a green dot on the settings icon, then what is new and a download link in Settings. It needs the internet permission and can be turned off in General > Updates.

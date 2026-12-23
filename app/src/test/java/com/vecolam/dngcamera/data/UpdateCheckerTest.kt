@@ -7,6 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.util.Calendar
+import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
 class UpdateCheckerTest {
@@ -32,6 +34,24 @@ class UpdateCheckerTest {
         val found = UpdateChecker.newestRelease("[${release("v0.9.0")},${release("v0.14.0")},${release("v0.13.1")}]")
         assertEquals("0.14.0", found?.version)
         assertEquals("- Change in v0.14.0", found?.notes)
+    }
+
+    @Test
+    fun nextCheckIsDueAtTheNextLocalMidnight() {
+        val original = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Bratislava"))
+        try {
+            fun at(year: Int, month: Int, day: Int, hour: Int, minute: Int) = Calendar.getInstance().apply {
+                clear()
+                set(year, month, day, hour, minute)
+            }.timeInMillis
+            assertEquals(at(2026, Calendar.DECEMBER, 23, 0, 0), UpdateChecker.startOfNextDay(at(2026, Calendar.DECEMBER, 22, 22, 38)))
+            assertEquals(at(2027, Calendar.JANUARY, 1, 0, 0), UpdateChecker.startOfNextDay(at(2026, Calendar.DECEMBER, 31, 0, 0)))
+            // Summer time ends: the day has 25 hours
+            assertEquals(at(2026, Calendar.OCTOBER, 26, 0, 0), UpdateChecker.startOfNextDay(at(2026, Calendar.OCTOBER, 25, 0, 0)))
+        } finally {
+            TimeZone.setDefault(original)
+        }
     }
 
     @Test
