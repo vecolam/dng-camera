@@ -2,7 +2,7 @@
 
 All notable changes to DNG Camera are listed here. Versions follow [semantic versioning](https://semver.org): the third number is a bug fix, the second a new feature, the first a big change.
 
-## [Unreleased]
+## [0.14.1] - 2026-12-29
 
 - The daily check for a new version runs when you first open the app on a given day, instead of a full 24 hours after the last check.
 - Tele lens (S23 3x and other lenses that are a part of a multi-camera): tapping, holding and the loupe now focus and meter exactly where you tap. The phone used a different spot before, so a tap could defocus a picture that full auto had sharp.
