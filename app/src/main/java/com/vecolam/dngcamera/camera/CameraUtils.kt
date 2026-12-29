@@ -156,6 +156,21 @@ object CameraUtils {
     }
 
     /**
+     * An area on the sensor of one lens, in the coordinates of the logical camera the lens belongs to. The two images
+     * share the center; [scale] = how many pixels of the lens cover one pixel of the logical camera (tele: above 1).
+     */
+    fun toLogicalArea(area: Rect, lensArray: Rect, logicalArray: Rect, scale: Float): Rect {
+        if (scale <= 0f) return area
+        fun x(v: Int) = (logicalArray.exactCenterX() + (v - lensArray.exactCenterX()) / scale).roundToInt()
+            .coerceIn(logicalArray.left, logicalArray.right)
+        fun y(v: Int) = (logicalArray.exactCenterY() + (v - lensArray.exactCenterY()) / scale).roundToInt()
+            .coerceIn(logicalArray.top, logicalArray.bottom)
+        val mapped = Rect(x(area.left), y(area.top), x(area.right), y(area.bottom))
+        // Outside the logical image (a lens wider than it): the phone could not use an empty area
+        return if (mapped.isEmpty) logicalArray else mapped
+    }
+
+    /**
      * Formats an exposure time in seconds the photographic way (e.g. 1/250s, 1/30s, 0.7s, 2s or 10s).
      */
     /** Bend of the loupe focus scale: distances closer than about 10 m are spread logarithmically, farther ones squeezed. */

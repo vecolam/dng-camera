@@ -136,6 +136,10 @@ class Camera2RawController(
         private const val MATCH_COARSE_STEP_DPT = 1.0f
         private const val MATCH_MIN_COARSE_STEP_DPT = 0.4f
         private const val MATCH_FAR_RANGE_DPT = 1.5f
+        // Towards infinity a tele lens is sharp only within a few hundredths of a diopter (S23 3x: neither 0.10 nor
+        // 0.25 dpt was sharp), so there the search goes on in finer steps
+        private const val MATCH_FAR_ZONE_DPT = 0.6f
+        private const val MATCH_FAR_FINE_STEP_DPT = 0.03f
         /** A probe counts as a gain only above this share of the best so far (frame noise is a few percent). */
         private const val MATCH_GAIN_SHARE = 1.05f
         private const val MATCH_STEPS_WITHOUT_GAIN = 2
@@ -172,6 +176,10 @@ class Camera2RawController(
 
     private var currentCharacteristics: CameraCharacteristics? = null
     private var currentActiveArray: Rect? = null
+    /** Where autofocus last searched on this lens (sensor area), for focusing again after the camera is reopened. */
+    private var lastAfArea: MeteringRectangle? = null
+    /** The last loupe focus search saw a sharper image than where autofocus stopped. */
+    private var missedPeak: LoupeFocusCheck.Evaluation? = null
     private var currentSensorOrientation: Int = 90
     var hasAutofocus: Boolean = true
         private set
@@ -1220,6 +1228,7 @@ class Camera2RawController(
             return
         }
         lastFocusDistance = null
+        lastAfArea = null
         isManualFocusActive = false
         preferences.setLastCameraId(lens.uniqueKey)
         val savedMaxIso = preferences.getMaxAutoIso(lens.uniqueKey)
@@ -1626,8 +1635,9 @@ class Camera2RawController(
                 addTarget(surface)
                 set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO)
 
-                // After returning to the app the locked focus is restored, otherwise it would switch to continuous
-                val lockedFocus = lastFocusDistance?.takeIf { isManualFocusActive || _uiState.value.isAfLocked }
+                // After returning to the app the locked focus is restored, otherwise it would switch to continuous:
+                // manual focus at its distance, an autofocus lock by focusing on the same spot again (below)
+                val lockedFocus = lastFocusDistance?.takeIf { isManualFocusActive }
                 if (hasAutofocus && lockedFocus != null) {
                     set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
                     set(CaptureRequest.LENS_FOCUS_DISTANCE, lockedFocus)
@@ -1648,6 +1658,7 @@ class Camera2RawController(
             session.setRepeatingRequest(builder.build(), previewCaptureCallback, backgroundHandler)
             lastFrameAtMs = System.currentTimeMillis()
             startFrameWatchdog()
+            if (hasAutofocus && !isManualFocusActive && _uiState.value.isAfLocked) refocusAfterReopening()
         } catch (e: IllegalStateException) {
             Log.w(TAG, "CameraDevice was closed during startPreview: ${e.message}")
         } catch (e: Exception) {
@@ -2195,12 +2206,34 @@ class Camera2RawController(
     ): MeteringRectangle {
         val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
         val rotation = displayManager.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
-        return CameraUtils.calculateMeteringRectangle(
+        val area = CameraUtils.calculateMeteringRectangle(
             touchX, touchY, viewWidth, viewHeight, activeArray, currentSensorOrientation,
             displayRotationDegrees = rotation * 90,
             isFrontFacing = activeLens?.isFrontFacing == true,
             halfSizeDivisor = halfSizeDivisor
         )
+        // A lens opened as a part of a logical camera: the phone reads areas in the coordinates of the whole camera
+        val lens = activeLens ?: return area
+        val logicalId = lens.logicalParentId ?: return area
+        if (lens.physicalCameraId == null || cameraDevice?.id != logicalId) return area
+        return try {
+            val logical = cameraManager.getCameraCharacteristics(logicalId)
+            val logicalArray = logical.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return area
+            val lensPx = currentCharacteristics?.let { focalLengthInPixels(it) } ?: return area
+            val logicalPx = focalLengthInPixels(logical) ?: return area
+            val mapped = CameraUtils.toLogicalArea(area.rect, activeArray, logicalArray, lensPx / logicalPx)
+            MeteringRectangle(mapped, MeteringRectangle.METERING_WEIGHT_MAX)
+        } catch (e: Exception) {
+            Log.e(TAG, "Converting the metering area to the logical camera failed", e)
+            area
+        }
+    }
+
+    private fun focalLengthInPixels(chars: CameraCharacteristics): Float? {
+        val focal = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull() ?: return null
+        val width = chars.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)?.width ?: return null
+        val pixels = chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)?.width ?: return null
+        return if (focal > 0f && width > 0f && pixels > 0) focal / width * pixels else null
     }
 
     private fun autoIsoLimit(state: CameraUiState): Int =
@@ -2313,11 +2346,11 @@ class Camera2RawController(
                     focusAndWait(meteringRect, CaptureRequest.CONTROL_AF_MODE_MACRO, "refocusAtLoupe macro")
                 }
                 val afRingState = verifiedFocusState("loupe")
-                // The lens is handed over to manual focus at once, at the position matching autofocus in the image:
-                // the ring and the shot then start from where autofocus really was (see matchManualFocusToAutofocus)
-                // Green: one quick check that manual focus is as sharp there (the shot is taken in manual focus);
-                // a search only if it is not. Red or white: the app searches by the loupe image itself.
-                val ringState = matchManualFocusToAutofocus(afRingState) ?: run {
+                // The lens stays with autofocus unless it failed or stopped at the end of its range (the subject may be
+                // closer). Turning the ring matches manual focus first (adjustManualFocusDistance).
+                val keepAutofocus = afRingState != FocusRingState.FAILED &&
+                    lastFocusDistance?.let { isAtAutofocusRangeEnd(it) } != true
+                val ringState = (if (keepAutofocus) null else matchManualFocusToAutofocus(afRingState)) ?: run {
                     holdFocusForLoupe()
                     afRingState
                 }
@@ -2348,6 +2381,7 @@ class Camera2RawController(
      * "focused", the image decides (green only if the area is really at its sharpest, white when it can't be told).
      */
     private suspend fun verifiedFocusState(where: String): FocusRingState {
+        missedPeak = null
         if (!isConfirmedFocus()) {
             loupeFocusCheck.finish(Long.MAX_VALUE)
             return FocusRingState.FAILED
@@ -2355,6 +2389,7 @@ class Camera2RawController(
         val settledAt = System.currentTimeMillis() + LOUPE_CHECK_SETTLE_MS
         delay(LOUPE_CHECK_SETTLE_MS + LOUPE_CHECK_FINAL_MS)
         val check = loupeFocusCheck.finish(settledAt)
+        missedPeak = if (check.verdict == LoupeFocusVerdict.BLURRED) check else null
         CameraDiagnostics.log(
             "FOCUS_CHECK",
             "[camera ${cameraDevice?.id}] $where ${check.verdict}: final ${"%.4f".format(Locale.US, check.final)}, " +
@@ -2410,7 +2445,23 @@ class Camera2RawController(
         }
     }
 
+    /** The camera was reopened with an autofocus lock: the lens position is lost, so it focuses on the same spot again. */
+    private fun refocusAfterReopening() {
+        val array = currentActiveArray ?: return
+        val area = lastAfArea ?: meteringRectFor(lastViewWidth / 2f, lastViewHeight / 2f, lastViewWidth, lastViewHeight, array)
+        val ringBefore = _uiState.value.focusRingState
+        CameraDiagnostics.log("AF_MODE", "Locked focus after reopening: focusing on the same spot again")
+        _uiState.update { it.copy(isFocused = false, isFocusFailed = false, focusRingState = FocusRingState.SEARCHING) }
+        afScanJob?.cancel()
+        afScanJob = coroutineScope.launch {
+            focusAndWait(area, CaptureRequest.CONTROL_AF_MODE_AUTO, "refocusAfterReopening")
+            val ringState = if (isConfirmedFocus()) ringBefore else FocusRingState.FAILED
+            _uiState.update { it.copy(isFocusFailed = ringState == FocusRingState.FAILED, focusRingState = ringState) }
+        }
+    }
+
     private suspend fun triggerAfScan(meteringRect: MeteringRectangle, afMode: Int) {
+        lastAfArea = meteringRect
         val session = captureSession ?: return
         val builder = previewRequestBuilder ?: return
         try {
@@ -2482,6 +2533,7 @@ class Camera2RawController(
         try {
             if (hasAutofocus) {
                 builder.set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(meteringRect))
+                lastAfArea = meteringRect
                 builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
                 builder.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_START)
                 markAfTriggered()
@@ -2644,7 +2696,7 @@ class Camera2RawController(
      */
     /** Sharpness of the loupe center (every frame while the loupe is open) or of the tapped area during a focus search. */
     fun reportFocusSharpness(value: Float) {
-        loupeFocusCheck.add(value)
+        loupeFocusCheck.add(value, lensReportDist)
         synchronized(recentSharpness) {
             recentSharpness.addLast(System.currentTimeMillis() to value)
             while (recentSharpness.size > SHARPNESS_HISTORY) recentSharpness.removeFirst()
@@ -2712,7 +2764,10 @@ class Camera2RawController(
      */
     private suspend fun matchManualFocusToAutofocus(afRingState: FocusRingState): FocusRingState? {
         if (!hasAutofocus) return null
-        val reported = lastFocusDistance ?: return null
+        // Autofocus passed the sharp position and stopped elsewhere: the search starts where the image was the sharpest
+        val missed = missedPeak?.takeIf { afRingState == FocusRingState.FAILED }
+        missedPeak = null
+        val reported = missed?.peakDistance ?: lastFocusDistance ?: return null
         isMatchingFocus = true
         val startedAt = System.currentTimeMillis()
         try {
@@ -2720,11 +2775,11 @@ class Camera2RawController(
             val measuredReference = sharpnessSince(startedAt - MATCH_REFERENCE_WINDOW_MS, MATCH_SAMPLES, timeoutMs = 400L)
             val session = captureSession
             val builder = previewRequestBuilder
-            if (measuredReference == null || measuredReference < LoupeFocusCheck.MIN_DETAIL || session == null || builder == null) {
+            if (measuredReference == null || (missed == null && measuredReference < LoupeFocusCheck.MIN_DETAIL) || session == null || builder == null) {
                 CameraDiagnostics.log("FOCUS_MATCH", "[camera ${cameraDevice?.id}] not judged (sharpness $measuredReference), autofocus lock kept at $reported dpt")
                 return null
             }
-            val reference: Float = measuredReference
+            val reference: Float = maxOf(measuredReference, missed?.peak ?: 0f)
             isManualFocusActive = true
             _uiState.update { it.copy(isFocusMatching = true, isAfLocked = true, isFocusFailed = false) }
             try {
@@ -2749,7 +2804,7 @@ class Camera2RawController(
                 lastFocusDistance = start
                 CameraDiagnostics.log("FOCUS_MATCH", "[camera ${cameraDevice?.id}] manual focus at ${if (predicted != null) "the learned $start dpt" else "the reported"} " +
                     "for the reported $reported dpt matches autofocus (sharpness ${fmt4(atStart)} vs ${fmt4(reference)}) in ${System.currentTimeMillis() - startedAt} ms")
-                return afRingState
+                return if (missed != null) FocusRingState.FOCUSED else afRingState
             }
             _uiState.update { it.copy(focusRingState = FocusRingState.SEARCHING) }
             // Coarse steps first, then two halvings around the best one: fewer lens stops than an even fine scan
@@ -2787,12 +2842,18 @@ class Camera2RawController(
                     }
                 }
             }
-            scan(stepsBetween(start, limit, coarseStep))
-            if (bestSharpness < reference * MATCH_OK_SHARE) {
-                scan(stepsBetween(start, maxOf(0f, start - MATCH_FAR_RANGE_DPT), coarseStep))
-            }
+            val closer = stepsBetween(start, limit, coarseStep)
+            val farther = stepsBetween(start, maxOf(0f, start - MATCH_FAR_RANGE_DPT), coarseStep)
+            // The last learned position tells on which side manual focus lies on this lens
+            val fartherFirst = predicted != null && predicted < reported
+            scan(if (fartherFirst) farther else closer)
+            if (bestSharpness < reference * MATCH_OK_SHARE) scan(if (fartherFirst) closer else farther)
             var fineStep = coarseStep / 2f
-            repeat(2) {
+            var round = 0
+            while (round < 2 ||
+                (best < MATCH_FAR_ZONE_DPT && bestSharpness < reference * MATCH_OK_SHARE && fineStep >= MATCH_FAR_FINE_STEP_DPT)
+            ) {
+                round++
                 val center = best
                 for (d in listOf(center - fineStep, center + fineStep)) {
                     if (d !in 0f..limit) continue
@@ -2830,6 +2891,7 @@ class Camera2RawController(
                 stillRisingAtLimit -> FocusRingState.FAILED
                 // Manual focus can't get as sharp as autofocus (S23: autofocus reaches closer than manual focus)
                 !matched -> FocusRingState.FAILED
+                missed != null -> FocusRingState.FOCUSED
                 // Sharper than autofocus got: the peak of the loupe image itself
                 bestSharpness > reference * MATCH_GAIN_SHARE -> FocusRingState.FOCUSED
                 else -> afRingState
@@ -2867,6 +2929,35 @@ class Camera2RawController(
     }
 
     private fun fmt4(v: Float) = String.format(Locale.US, "%.4f", v)
+
+    /**
+     * Focus for a series: null = autofocus holds the lens (see captureStillFrame), a distance only in manual focus.
+     * Continuous autofocus is locked for the series; [releaseSeriesFocus] lets it go again.
+     */
+    private fun holdSeriesFocus(): Float? {
+        if (isManualFocusActive || !hasAutofocus) return lastFocusDistance
+        if (!_uiState.value.isAfLocked) triggerContinuousAf(CameraMetadata.CONTROL_AF_TRIGGER_START)
+        return null
+    }
+
+    private fun releaseSeriesFocus() {
+        if (hasAutofocus && !isManualFocusActive && !_uiState.value.isAfLocked) {
+            triggerContinuousAf(CameraMetadata.CONTROL_AF_TRIGGER_CANCEL)
+        }
+    }
+
+    private fun triggerContinuousAf(trigger: Int) {
+        val session = captureSession ?: return
+        val builder = previewRequestBuilder ?: return
+        if (builder.get(CaptureRequest.CONTROL_AF_MODE) != CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE) return
+        try {
+            builder.set(CaptureRequest.CONTROL_AF_TRIGGER, trigger)
+            session.capture(builder.build(), null, backgroundHandler)
+            builder.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_IDLE)
+        } catch (e: Exception) {
+            Log.e(TAG, "Locking the focus for a series failed", e)
+        }
+    }
 
     fun holdFocusForLoupe() {
         if (!hasAutofocus) return
@@ -3368,10 +3459,7 @@ class Camera2RawController(
         )
 
         // A locked autofocus needn't be overwritten with a number, it would move the lens; continuous focus is stopped for the series
-        val afMode = previewRequestBuilder?.get(CaptureRequest.CONTROL_AF_MODE)
-        val isAfLockHeld = !isManualFocusActive && state.isAfLocked &&
-            (afMode == CaptureRequest.CONTROL_AF_MODE_AUTO || afMode == CaptureRequest.CONTROL_AF_MODE_MACRO)
-        val fixedFocusDistance = if (isAfLockHeld) null else lastFocusDistance
+        val fixedFocusDistance = holdSeriesFocus()
 
         coroutineScope.launch {
             try {
@@ -3385,6 +3473,7 @@ class Camera2RawController(
                     waitForStillCapture()
                 }
             } finally {
+                releaseSeriesFocus()
                 _uiState.update { it.copy(seriesProgress = null) }
             }
         }
@@ -3440,7 +3529,7 @@ class Camera2RawController(
 
         val baseIso = (state.manualIso ?: state.lockedIso ?: state.iso ?: lastMeasuredIso).coerceIn(state.minIso, state.maxIso)
         val baseExp = (state.manualExposureTimeNs ?: state.lockedExposureTimeNs ?: state.exposureTimeNs ?: lastMeasuredExpTime).coerceIn(state.minExposureTimeNs, state.maxExposureTimeNs)
-        val fixedFocus = lastFocusDistance
+        val fixedFocus = holdSeriesFocus()
 
         // The range matches the slider in the settings: 1 s to 10 min
         val intervalSec = state.timelapseIntervalSeconds.coerceIn(1, 600)
@@ -3515,6 +3604,7 @@ class Camera2RawController(
                     delay(nextShotAtMs - nowMs)
                 }
             } finally {
+                releaseSeriesFocus()
                 oledDimJob.cancel()
                 _uiState.update {
                     it.copy(
@@ -3546,7 +3636,7 @@ class Camera2RawController(
         val state = _uiState.value
         val stillIso = (state.manualIso ?: state.lockedIso ?: state.iso ?: lastMeasuredIso).coerceIn(state.minIso, state.maxIso)
         val stillExp = (state.manualExposureTimeNs ?: state.lockedExposureTimeNs ?: state.exposureTimeNs ?: lastMeasuredExpTime).coerceIn(state.minExposureTimeNs, state.maxExposureTimeNs)
-        val fixedFocus = lastFocusDistance
+        val fixedFocus = holdSeriesFocus()
         val totalShots = state.burstCount.coerceIn(2, 5)
         val seriesTimestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
 
@@ -3567,6 +3657,7 @@ class Camera2RawController(
                     waitForStillCapture()
                 }
             } finally {
+                releaseSeriesFocus()
                 _uiState.update { it.copy(isBurstRunning = false) }
             }
         }
@@ -3658,12 +3749,23 @@ class Camera2RawController(
             pendingCustomFileName = customFileName
         }
 
-        // A locked autofocus becomes a fixed lens position in the preview too before the shot: after a still
-        // request with AF off, some phones (S23) reset the preview's AF AUTO lens to infinity
-        if (hasAutofocus && forceFixedFocus == null && !isManualFocusActive && lastFocusDistance != null &&
-            (state.isAfLocked || state.focusPoint != null)
-        ) {
-            lockFocusForManualDmf()
+        // A locked autofocus keeps holding the lens during the shot. The distance it reports is not the one manual focus
+        // needs (S23 3x at 20 cm: 4.8 vs 4.0 dpt, it changes with temperature), sent back in manual it blurred the photo.
+        val previewAfMode = previewRequestBuilder?.get(CaptureRequest.CONTROL_AF_MODE)
+        val holdAutofocus = hasAutofocus && forceFixedFocus == null && !isManualFocusActive &&
+            (state.isAfLocked || state.focusPoint != null) &&
+            previewAfMode != null && previewAfMode != CaptureRequest.CONTROL_AF_MODE_OFF && lastFocusDistance != null
+        if (holdAutofocus) {
+            // After a shot the S23 reports the distance from the preview request instead of the lens position (0.1 dpt by
+            // default). The preview carries the real one, otherwise a wrong distance would be remembered.
+            try {
+                previewRequestBuilder?.let { builder ->
+                    builder.set(CaptureRequest.LENS_FOCUS_DISTANCE, lastFocusDistance)
+                    session.setRepeatingRequest(builder.build(), previewCaptureCallback, backgroundHandler)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Keeping the focus distance in the preview failed", e)
+            }
         }
 
         try {
@@ -3707,6 +3809,14 @@ class Camera2RawController(
                         lastFocusDistance?.let { dist ->
                             set(CaptureRequest.LENS_FOCUS_DISTANCE, dist)
                         }
+                        set(CaptureRequest.CONTROL_SCENE_MODE, CaptureRequest.CONTROL_SCENE_MODE_DISABLED)
+                        set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CaptureRequest.STATISTICS_FACE_DETECT_MODE_OFF)
+                    } else if (holdAutofocus) {
+                        // The autofocus lock stays; the distance must go along, without it the S23 reports the lens
+                        // at its default position in the shot
+                        set(CaptureRequest.CONTROL_AF_MODE, previewAfMode)
+                        set(CaptureRequest.LENS_FOCUS_DISTANCE, lastFocusDistance)
+                        CameraDiagnostics.log("SHUTTER_FOCUS", "[camera ${camera.id}] Autofocus lock kept for the shot (mode $previewAfMode) at $lastFocusDistance dpt")
                         set(CaptureRequest.CONTROL_SCENE_MODE, CaptureRequest.CONTROL_SCENE_MODE_DISABLED)
                         set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CaptureRequest.STATISTICS_FACE_DETECT_MODE_OFF)
                     } else if (state.isAfLocked || state.focusPoint != null) {

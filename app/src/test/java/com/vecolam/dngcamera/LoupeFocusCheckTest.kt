@@ -66,6 +66,29 @@ class LoupeFocusCheckTest {
     }
 
     @Test
+    fun aFineGridSharpOnlyDuringTheSearchIsBlurred() {
+        val search = listOf(0.0008f, 0.0030f, 0.0052f, 0.0054f, 0.0030f, 0.0008f)
+        assertEquals(LoupeFocusVerdict.BLURRED, LoupeFocusCheck.evaluate(search, listOf(0.0006f, 0.0006f)).verdict)
+        // Stopped only partly out of focus
+        val partly = listOf(0.0012f, 0.0040f, 0.0069f, 0.0050f)
+        assertEquals(LoupeFocusVerdict.BLURRED, LoupeFocusCheck.evaluate(partly, listOf(0.0030f, 0.0030f)).verdict)
+        // Stopped sharp enough
+        assertEquals(LoupeFocusVerdict.UNKNOWN, LoupeFocusCheck.evaluate(partly, listOf(0.0063f, 0.0063f)).verdict)
+    }
+
+    @Test
+    fun theSharpestFrameKeepsItsLensDistance() {
+        var now = 0L
+        val check = LoupeFocusCheck { now }
+        check.start()
+        listOf(0.01f to 3f, 0.09f to 4.8f, 0.02f to 6f, 0.02f to 6.4f, 0.02f to 6.4f).forEach { (value, distance) ->
+            now += 100
+            check.add(value, distance)
+        }
+        assertEquals(4.8f, check.finish(400L).peakDistance!!, 0.001f)
+    }
+
+    @Test
     fun noDetailInTheCenterIsUnknown() {
         val search = listOf(0.050f, 0.052f, 0.049f, 0.051f)
         assertEquals(LoupeFocusVerdict.UNKNOWN, LoupeFocusCheck.evaluate(search, listOf(0.050f, 0.051f)).verdict)

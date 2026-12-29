@@ -70,7 +70,7 @@ enum class LoupeFocusVerdict {
  * Thread-safe: samples come from the UI, the decision from the camera coroutine.
  */
 class LoupeFocusCheck(private val clock: () -> Long = System::currentTimeMillis) {
-    private data class Sample(val atMs: Long, val value: Float)
+    private data class Sample(val atMs: Long, val value: Float, val distance: Float?)
 
     private val samples = ArrayList<Sample>()
     @Volatile private var recording = false
@@ -83,8 +83,8 @@ class LoupeFocusCheck(private val clock: () -> Long = System::currentTimeMillis)
     }
 
     @Synchronized
-    fun add(value: Float) {
-        if (recording) samples.add(Sample(clock(), value))
+    fun add(value: Float, distance: Float? = null) {
+        if (recording) samples.add(Sample(clock(), value, distance))
     }
 
     /** Samples since [settledAtMs] show the final lens position, the earlier ones the search. */
@@ -93,11 +93,19 @@ class LoupeFocusCheck(private val clock: () -> Long = System::currentTimeMillis)
         recording = false
         val search = samples.filter { it.atMs < settledAtMs }.map { it.value }
         val final = samples.filter { it.atMs >= settledAtMs }.map { it.value }
+        val peakDistance = samples.maxByOrNull { it.value }?.distance
         samples.clear()
-        return evaluate(search, final)
+        return evaluate(search, final).copy(peakDistance = peakDistance)
     }
 
-    data class Evaluation(val verdict: LoupeFocusVerdict, val final: Float, val peak: Float, val low: Float)
+    /** [peakDistance]: where the lens reported to be at the sharpest frame (roughly, the image comes a bit later). */
+    data class Evaluation(
+        val verdict: LoupeFocusVerdict,
+        val final: Float,
+        val peak: Float,
+        val low: Float,
+        val peakDistance: Float? = null
+    )
 
     companion object {
         /**
@@ -117,6 +125,13 @@ class LoupeFocusCheck(private val clock: () -> Long = System::currentTimeMillis)
          * it can't be judged (Honor: a blurred plain key 0.0046-0.0060 looked "sharp"; real detail gives 0.01 and more).
          */
         const val MIN_DETAIL = 0.008f
+        /**
+         * Even with little detail a blurred result is certain when the search saw an image about twice as sharp
+         * (S23 3x on a fine printed grid: 0.0053 on the way and 0.0006 at the end, or 0.0069 and 0.0030).
+         * Noise alone changes far less (a plain key: 0.0046 to 0.0060).
+         */
+        const val MIN_DETAIL_BLURRED = 0.002f
+        const val BLURRED_PEAK_RATIO = 1.8f
         const val MIN_FINAL_SAMPLES = 2
 
         fun evaluate(search: List<Float>, final: List<Float>): Evaluation {
@@ -130,7 +145,9 @@ class LoupeFocusCheck(private val clock: () -> Long = System::currentTimeMillis)
             val verdict = when {
                 // Only the change counts: a distant, low-detail area has tiny values but still a clear peak
                 peak < MIN_CONTRAST_CHANGE * low -> LoupeFocusVerdict.UNKNOWN
-                peak < MIN_DETAIL -> LoupeFocusVerdict.UNKNOWN
+                peak < MIN_DETAIL ->
+                    if (peak >= MIN_DETAIL_BLURRED && peak >= BLURRED_PEAK_RATIO * finalValue) LoupeFocusVerdict.BLURRED
+                    else LoupeFocusVerdict.UNKNOWN
                 else -> {
                     val position = (finalValue - low) / (peak - low)
                     when {
