@@ -1,6 +1,7 @@
 package com.vecolam.dngcamera.camera
 
 import android.graphics.Bitmap
+import android.graphics.Rect
 import kotlin.math.max
 import kotlin.math.min
 
@@ -14,22 +15,27 @@ object LoupeSharpness {
     /** Side of the measured square as a share of the loupe crop (the area around the crosshair). */
     const val CENTER_FRACTION = 0.3f
 
-    /** Contrast of the center of [bitmap]; null if the bitmap is too small. */
-    fun measure(bitmap: Bitmap, fraction: Float = CENTER_FRACTION): Float? {
+    /** [brightness]: mean brightness 0..255 of the measured square. */
+    data class Reading(val sharpness: Float, val brightness: Float)
+
+    /** Contrast of the center of [bitmap] (within its part [image] that shows the picture); null if it is too small. */
+    fun measure(bitmap: Bitmap, fraction: Float = CENTER_FRACTION, image: Rect? = null): Reading? {
         val side = (min(bitmap.width, bitmap.height) * fraction).toInt()
         if (side < 8) return null
-        val left = (bitmap.width - side) / 2
-        val top = (bitmap.height - side) / 2
+        val left = LoupeGeometry.measuredStart(bitmap.width, side, image?.left ?: 0, image?.right ?: bitmap.width)
+        val top = LoupeGeometry.measuredStart(bitmap.height, side, image?.top ?: 0, image?.bottom ?: bitmap.height)
         val pixels = IntArray(side * side)
         bitmap.getPixels(pixels, 0, side, left, top, side, side)
-        return of(pixels, side, side)
+        return read(pixels, side, side)
     }
 
     /**
      * Mean squared gradient of the luminance divided by the squared mean brightness, so the value
      * does not depend on exposure. A sharp edge gives a much higher value than the same edge blurred.
      */
-    fun of(pixels: IntArray, width: Int, height: Int): Float {
+    fun of(pixels: IntArray, width: Int, height: Int): Float = read(pixels, width, height).sharpness
+
+    private fun read(pixels: IntArray, width: Int, height: Int): Reading {
         val luma = FloatArray(pixels.size)
         var sum = 0.0
         for (i in pixels.indices) {
@@ -50,8 +56,8 @@ object LoupeSharpness {
                 count++
             }
         }
-        if (count == 0) return 0f
-        return (energy / count / (mean * mean + 1.0)).toFloat()
+        if (count == 0) return Reading(0f, mean.toFloat())
+        return Reading((energy / count / (mean * mean + 1.0)).toFloat(), mean.toFloat())
     }
 }
 
@@ -70,7 +76,7 @@ enum class LoupeFocusVerdict {
  * Thread-safe: samples come from the UI, the decision from the camera coroutine.
  */
 class LoupeFocusCheck(private val clock: () -> Long = System::currentTimeMillis) {
-    private data class Sample(val atMs: Long, val value: Float, val distance: Float?)
+    private data class Sample(val atMs: Long, val value: Float, val distance: Float?, val brightness: Float?)
 
     private val samples = ArrayList<Sample>()
     @Volatile private var recording = false
@@ -83,20 +89,31 @@ class LoupeFocusCheck(private val clock: () -> Long = System::currentTimeMillis)
     }
 
     @Synchronized
-    fun add(value: Float, distance: Float? = null) {
-        if (recording) samples.add(Sample(clock(), value, distance))
+    fun add(value: Float, distance: Float? = null, brightness: Float? = null) {
+        if (recording) samples.add(Sample(clock(), value, distance, brightness))
     }
 
     /** Samples since [settledAtMs] show the final lens position, the earlier ones the search. */
     @Synchronized
     fun finish(settledAtMs: Long): Evaluation {
         recording = false
-        val search = samples.filter { it.atMs < settledAtMs }.map { it.value }
-        val final = samples.filter { it.atMs >= settledAtMs }.map { it.value }
-        val peakDistance = samples.maxByOrNull { it.value }?.distance
+        val (search, final) = samples.partition { it.atMs < settledAtMs }
         samples.clear()
-        return evaluate(search, final).copy(peakDistance = peakDistance)
+        val result = evaluateSamples(search, final)
+        if (result.verdict != LoupeFocusVerdict.BLURRED) return result
+        // A tap also sets the exposure. When that changes the brightness of a dark area, its measured sharpness changes
+        // too, without any lens movement (P30 at a black TV: brightness 33 to 65, sharpness 0.84 to 0.30). So a blurred
+        // result must hold also among the frames as bright as the final ones.
+        val finalBrightness = final.mapNotNull { it.brightness }.sorted().let { it.getOrNull(it.size / 2) } ?: return result
+        return evaluateSamples(search.filter { isSameBrightness(it.brightness, finalBrightness) }, final)
     }
+
+    private fun evaluateSamples(search: List<Sample>, final: List<Sample>): Evaluation =
+        evaluate(search.map { it.value }, final.map { it.value })
+            .copy(peakDistance = (search + final).maxByOrNull { it.value }?.distance)
+
+    private fun isSameBrightness(a: Float?, b: Float): Boolean =
+        a == null || max(a, b) <= MAX_BRIGHTNESS_RATIO * max(1f, min(a, b))
 
     /** [peakDistance]: where the lens reported to be at the sharpest frame (roughly, the image comes a bit later). */
     data class Evaluation(
@@ -138,6 +155,8 @@ class LoupeFocusCheck(private val clock: () -> Long = System::currentTimeMillis)
         const val MIN_DETAIL_BLURRED = 0.002f
         const val BLURRED_PEAK_RATIO = 1.8f
         const val MIN_FINAL_SAMPLES = 2
+        /** Frames differing more in brightness are not compared (sharpness drops by up to about a fifth at this ratio). */
+        const val MAX_BRIGHTNESS_RATIO = 1.15f
 
         fun evaluate(search: List<Float>, final: List<Float>): Evaluation {
             if (final.size < MIN_FINAL_SAMPLES) return Evaluation(LoupeFocusVerdict.UNKNOWN, 0f, 0f, 0f)

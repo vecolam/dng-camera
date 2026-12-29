@@ -98,6 +98,31 @@ class LoupeFocusCheckTest {
         assertEquals(4.8f, check.finish(400L).peakDistance!!, 0.001f)
     }
 
+    /** Feeds a search of (sharpness, brightness) frames and a final position, 100 ms apart. */
+    private fun verdictOf(search: List<Pair<Float, Float>>, final: List<Pair<Float, Float>>): LoupeFocusVerdict {
+        var now = 0L
+        val check = LoupeFocusCheck { now }
+        check.start()
+        (search + final).forEach { (value, brightness) ->
+            now += 100
+            check.add(value, 0.23f, brightness)
+        }
+        return check.finish(search.size * 100L + 50L).verdict
+    }
+
+    @Test
+    fun anExposureChangeAloneIsNotBlurred() {
+        // P30 log: a tap at the edge of a black TV brightened the picture, the lens did not move
+        val search = listOf(0.852f to 33f, 0.844f to 33f, 0.833f to 33f, 0.329f to 61f, 0.295f to 65f, 0.269f to 55f, 0.295f to 63f)
+        assertTrue(verdictOf(search, listOf(0.293f to 66f, 0.300f to 65f, 0.302f to 65f)) != LoupeFocusVerdict.BLURRED)
+    }
+
+    @Test
+    fun aMissAfterAnExposureChangeIsStillBlurred() {
+        val search = listOf(0.85f to 33f, 0.30f to 61f, 0.90f to 64f, 0.92f to 65f, 0.40f to 65f)
+        assertEquals(LoupeFocusVerdict.BLURRED, verdictOf(search, listOf(0.30f to 65f, 0.30f to 66f)))
+    }
+
     @Test
     fun noDetailInTheCenterIsUnknown() {
         val search = listOf(0.050f, 0.052f, 0.049f, 0.051f)

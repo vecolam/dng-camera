@@ -2350,7 +2350,17 @@ class Camera2RawController(
                 // closer). Turning the ring matches manual focus first (adjustManualFocusDistance).
                 val keepAutofocus = afRingState != FocusRingState.FAILED &&
                     lastFocusDistance?.let { isAtAutofocusRangeEnd(it) } != true
-                val ringState = (if (keepAutofocus) null else matchManualFocusToAutofocus(afRingState)) ?: run {
+                val matchedState = if (keepAutofocus) null else matchManualFocusToAutofocus(afRingState)
+                val ringState = matchedState ?: if (isManualFocusActive) {
+                    // The search moved the lens and found nothing better: back to autofocus, now without another search
+                    isManualFocusActive = false
+                    loupeFocusCheck.start()
+                    focusAndWait(meteringRect, afMode, "refocusAtLoupe after an unsuccessful search")
+                    verifiedFocusState("loupe").also {
+                        missedPeak = null
+                        holdFocusForLoupe()
+                    }
+                } else {
                     holdFocusForLoupe()
                     afRingState
                 }
@@ -2695,8 +2705,9 @@ class Camera2RawController(
      * (phones have distances calibrated only roughly). Manual mode is entered only with the ring.
      */
     /** Sharpness of the loupe center (every frame while the loupe is open) or of the tapped area during a focus search. */
-    fun reportFocusSharpness(value: Float) {
-        loupeFocusCheck.add(value, lensReportDist)
+    fun reportFocusSharpness(reading: LoupeSharpness.Reading) {
+        val value = reading.sharpness
+        loupeFocusCheck.add(value, lensReportDist, reading.brightness)
         synchronized(recentSharpness) {
             recentSharpness.addLast(System.currentTimeMillis() to value)
             while (recentSharpness.size > SHARPNESS_HISTORY) recentSharpness.removeFirst()
@@ -2760,7 +2771,8 @@ class Camera2RawController(
      * first (where the reports fall short), then farther.
      *
      * Returns the ring state to show, or null when it can't be judged (no loupe image, no detail): then the autofocus
-     * lock stays as it is.
+     * lock stays as it is. Null also when the search after a miss came nowhere near the sharpness it was looking for:
+     * the lens was moved then ([isManualFocusActive] is true) and autofocus is the better choice.
      */
     private suspend fun matchManualFocusToAutofocus(afRingState: FocusRingState): FocusRingState? {
         if (!hasAutofocus) return null
@@ -2891,6 +2903,7 @@ class Camera2RawController(
             ) {
                 focusMatchMemory.learn(lensKey, reported, best)
             }
+            if (missed != null && !matched && !stillRisingAtLimit && bestSharpness < (measuredReference + reference) / 2f) return null
             return when {
                 stillRisingAtLimit -> FocusRingState.FAILED
                 // Manual focus can't get as sharp as autofocus (S23: autofocus reaches closer than manual focus)

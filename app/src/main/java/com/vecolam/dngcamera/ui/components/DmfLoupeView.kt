@@ -79,7 +79,8 @@ private const val RING_BAND_SHARE = 0.33f
 
 @Composable
 fun DmfLoupeView(
-    focusPoint: Offset,
+    /** Center of the loupe window in the viewfinder (at the edge of the picture not the same as the spot in the crosshair). */
+    windowCenter: Offset,
     cropBitmap: Bitmap?,
     initialFocusDistance: Float,
     onAdjustFocus: (Float) -> Float,
@@ -179,8 +180,8 @@ fun DmfLoupeView(
         modifier = modifier
             .offset {
                 IntOffset(
-                    x = (focusPoint.x - touchRadiusPx).toInt(),
-                    y = (focusPoint.y - touchRadiusPx).toInt()
+                    x = (windowCenter.x - touchRadiusPx).toInt(),
+                    y = (windowCenter.y - touchRadiusPx).toInt()
                 )
             }
             .requiredSize(touchAreaSize)

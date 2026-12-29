@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.SurfaceTexture
 import android.net.Uri
@@ -172,6 +173,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vecolam.dngcamera.R
+import com.vecolam.dngcamera.camera.LoupeGeometry
 import com.vecolam.dngcamera.camera.LoupeSharpness
 import com.vecolam.dngcamera.data.LensConfig
 import com.vecolam.dngcamera.camera.FocusRingState
@@ -1412,24 +1414,19 @@ private fun ViewfinderSurface(
         val showShakeWarning = rememberShakeWarning(uiState)
 
         val activeFocusPoint = uiState.focusPoint ?: Offset(viewWidthInt / 2f, viewHeightInt / 2f)
-        // The loupe takes the same share of the viewfinder on every phone (180 dp on the S23), so it is larger on a finer display;
-        // the crop grows with it, so the magnification stays the same
-        val loupeDiameterPx = maxOf(with(density) { 180.dp.toPx() }, LOUPE_VIEWFINDER_FRACTION * minOf(viewWidthInt, viewHeightInt))
+        // The loupe takes the same share of the viewfinder on every phone; the crop follows its size, so the magnification stays the same
+        val loupeDiameterPx = LoupeGeometry.diameter(viewWidthInt, viewHeightInt)
         val loupeRadiusPx = loupeDiameterPx / 2f
         val loupeCropPx = (loupeDiameterPx / density.density).roundToInt()
 
-        val clampedFocusPoint = remember(activeFocusPoint, viewWidthInt, viewHeightInt, loupeRadiusPx) {
-            Offset(
-                x = activeFocusPoint.x.coerceIn(loupeRadiusPx, maxOf(loupeRadiusPx, viewWidthInt - loupeRadiusPx)),
-                y = activeFocusPoint.y.coerceIn(loupeRadiusPx, maxOf(loupeRadiusPx, viewHeightInt - loupeRadiusPx))
-            )
-        }
+        // The spot in the loupe crosshair (either the point after focusing, or the position moved manually by a long press).
+        // It may be at the very edge of the picture; only the loupe window stays whole inside the viewfinder.
+        val effectiveLoupePoint = customLoupeOffset ?: LoupeGeometry.insideView(activeFocusPoint, viewWidthInt, viewHeightInt)
+        val loupeWindowCenter = LoupeGeometry.windowCenter(effectiveLoupePoint, loupeRadiusPx, viewWidthInt, viewHeightInt)
 
-        // Current loupe center (either the point after focusing, or the position moved manually by a long press)
-        val effectiveLoupePoint = customLoupeOffset ?: clampedFocusPoint
-
-        // Square crop of the viewfinder image around a point (in view pixels), as the user sees it
-        fun grabViewfinderCrop(center: Offset, cropSize: Int): Bitmap? {
+        // Square crop of the viewfinder image around a point (in view pixels), as the user sees it. Near the edge of the
+        // picture it is moved inside, or with keepCentered the point stays in the middle and the part beyond the edge is empty.
+        fun grabViewfinderCrop(center: Offset, cropSize: Int, keepCentered: Boolean = false): ViewfinderCrop? {
             val tv = boundTextureView ?: return null
             if (!tv.isAvailable) return null
             val rawBmp = tv.bitmap ?: return null
@@ -1443,9 +1440,22 @@ private fun ViewfinderSurface(
             val scaleX = displayBmp.width.toFloat() / viewWidthInt.toFloat()
             val scaleY = displayBmp.height.toFloat() / viewHeightInt.toFloat()
             val size = cropSize.coerceAtMost(minOf(displayBmp.width, displayBmp.height))
-            val left = ((center.x * scaleX).toInt() - size / 2).coerceIn(0, maxOf(0, displayBmp.width - size))
-            val top = ((center.y * scaleY).toInt() - size / 2).coerceIn(0, maxOf(0, displayBmp.height - size))
-            val crop = Bitmap.createBitmap(displayBmp, left, top, size, size)
+            val wantedLeft = (center.x * scaleX).toInt() - size / 2
+            val wantedTop = (center.y * scaleY).toInt() - size / 2
+            val left = wantedLeft.coerceIn(0, maxOf(0, displayBmp.width - size))
+            val top = wantedTop.coerceIn(0, maxOf(0, displayBmp.height - size))
+            val crop = if (!keepCentered || (left == wantedLeft && top == wantedTop)) {
+                ViewfinderCrop(Bitmap.createBitmap(displayBmp, left, top, size, size), Rect(0, 0, size, size))
+            } else {
+                val source = Rect(
+                    maxOf(0, wantedLeft), maxOf(0, wantedTop),
+                    minOf(displayBmp.width, wantedLeft + size), minOf(displayBmp.height, wantedTop + size)
+                )
+                val image = Rect(source).apply { offset(-wantedLeft, -wantedTop) }
+                val centered = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                android.graphics.Canvas(centered).drawBitmap(displayBmp, source, image, null)
+                ViewfinderCrop(centered, image)
+            }
             if (displayBmp != rawBmp) rawBmp.recycle()
             return crop
         }
@@ -1456,9 +1466,9 @@ private fun ViewfinderSurface(
         LaunchedEffect(isDmfOpen, effectiveLoupePoint, loupeCropPx) {
             while (isDmfOpen) {
                 try {
-                    grabViewfinderCrop(effectiveLoupePoint, loupeCropPx)?.let { crop ->
-                        dmfCropBitmap = crop
-                        LoupeSharpness.measure(crop)?.let { viewModel.controller.reportFocusSharpness(it) }
+                    grabViewfinderCrop(effectiveLoupePoint, loupeCropPx, keepCentered = true)?.let { crop ->
+                        dmfCropBitmap = crop.bitmap
+                        LoupeSharpness.measure(crop.bitmap, image = crop.image)?.let { viewModel.controller.reportFocusSharpness(it) }
                     }
                 } catch (_: Exception) {}
                 delay(if (isFocusMatchingNow) 5L else 40L)
@@ -1476,8 +1486,8 @@ private fun ViewfinderSurface(
             while (true) {
                 try {
                     grabViewfinderCrop(tapFocusPoint, cropSize)?.let { crop ->
-                        LoupeSharpness.measure(crop, fraction = 1f)?.let { viewModel.controller.reportFocusSharpness(it) }
-                        crop.recycle()
+                        LoupeSharpness.measure(crop.bitmap, fraction = 1f)?.let { viewModel.controller.reportFocusSharpness(it) }
+                        crop.bitmap.recycle()
                     }
                 } catch (_: Exception) {}
                 delay(40)
@@ -1590,12 +1600,12 @@ private fun ViewfinderSurface(
                 )
             }
 
-            // 180 dp round loupe, moved smoothly by a long press
+            // Round loupe, moved smoothly by a long press
             if (isDmfOpen) {
                 DmfLoupeView(
                     loupeSize = with(density) { loupeDiameterPx.toDp() },
                     exposureSimulationEv = animatedEv,
-                    focusPoint = effectiveLoupePoint,
+                    windowCenter = loupeWindowCenter,
                     cropBitmap = dmfCropBitmap,
                     initialFocusDistance = viewModel.controller.getLastFocusDistance(),
                     onAdjustFocus = { delta ->
@@ -1603,10 +1613,8 @@ private fun ViewfinderSurface(
                     },
                     onLimitReached = { viewModel.performFocusLimitTick() },
                     onMoveLoupe = { delta ->
-                        val current = customLoupeOffset ?: clampedFocusPoint
-                        val newX = (current.x + delta.x).coerceIn(loupeRadiusPx, maxOf(loupeRadiusPx, viewWidthInt - loupeRadiusPx))
-                        val newY = (current.y + delta.y).coerceIn(loupeRadiusPx, maxOf(loupeRadiusPx, viewHeightInt - loupeRadiusPx))
-                        customLoupeOffset = Offset(newX, newY)
+                        val current = customLoupeOffset ?: LoupeGeometry.insideView(activeFocusPoint, viewWidthInt, viewHeightInt)
+                        customLoupeOffset = LoupeGeometry.insideView(current + delta, viewWidthInt, viewHeightInt)
                     },
                     onTapRefocus = {
                         viewModel.onRefocusAtLoupe(effectiveLoupePoint.x, effectiveLoupePoint.y, viewWidthInt, viewHeightInt)
@@ -1815,8 +1823,8 @@ private fun isEvOutOfRange(uiState: CameraUiState): Boolean =
 
 private val EvWarningRed = Color(0xFFFF3B30)
 
-/** Loupe diameter as a share of the viewfinder's shorter side: exactly the original 180 dp of 384 dp on the S23. */
-private const val LOUPE_VIEWFINDER_FRACTION = 0.469f
+/** Part of the viewfinder image; [image] is where the picture is in [bitmap] (beyond the picture's edge it is empty). */
+private class ViewfinderCrop(val bitmap: Bitmap, val image: Rect)
 
 /** Name of the active preset, or null when none is active. */
 private fun activePresetName(uiState: CameraUiState): String? =
