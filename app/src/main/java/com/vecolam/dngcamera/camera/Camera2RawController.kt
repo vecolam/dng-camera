@@ -2800,11 +2800,13 @@ class Camera2RawController(
                 lastFocusDistance = start
                 return afRingState
             }
-            if (atStart >= reference * MATCH_OK_SHARE && !atAfRangeEnd) {
+            // After a miss the best sharpness autofocus saw is only a lower bound: starting out of focus, it may never have
+            // passed the sharp position (Honor on a printed grid: 4.5 dpt instead of 3.95). So both sides are tried.
+            if (atStart >= reference * MATCH_OK_SHARE && !atAfRangeEnd && missed == null) {
                 lastFocusDistance = start
                 CameraDiagnostics.log("FOCUS_MATCH", "[camera ${cameraDevice?.id}] manual focus at ${if (predicted != null) "the learned $start dpt" else "the reported"} " +
                     "for the reported $reported dpt matches autofocus (sharpness ${fmt4(atStart)} vs ${fmt4(reference)}) in ${System.currentTimeMillis() - startedAt} ms")
-                return if (missed != null) FocusRingState.FOCUSED else afRingState
+                return afRingState
             }
             _uiState.update { it.copy(focusRingState = FocusRingState.SEARCHING) }
             // Coarse steps first, then two halvings around the best one: fewer lens stops than an even fine scan
@@ -2847,7 +2849,9 @@ class Camera2RawController(
             // The last learned position tells on which side manual focus lies on this lens
             val fartherFirst = predicted != null && predicted < reported
             scan(if (fartherFirst) farther else closer)
-            if (bestSharpness < reference * MATCH_OK_SHARE) scan(if (fartherFirst) closer else farther)
+            if (bestSharpness < reference * MATCH_OK_SHARE || (missed != null && best == start)) {
+                scan(if (fartherFirst) closer else farther)
+            }
             var fineStep = coarseStep / 2f
             var round = 0
             while (round < 2 ||

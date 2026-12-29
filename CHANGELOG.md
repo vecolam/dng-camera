@@ -7,7 +7,7 @@ All notable changes to DNG Camera are listed here. Versions follow [semantic ver
 - The daily check for a new version runs when you first open the app on a given day, instead of a full 24 hours after the last check.
 - Tele lens (S23 3x and other lenses that are a part of a multi-camera): tapping, holding and the loupe now focus and meter exactly where you tap. The phone used a different spot before, so a tap could defocus a picture that full auto had sharp.
 - A focus locked by a tap, by holding or in the loupe is now held by autofocus during the photo too (also in bursts, brackets and timelapses). Switching to manual focus at the shutter blurred photos on some lenses, most on the S23 3x up close.
-- Loupe: after a successful autofocus it no longer refocuses, so it is faster; if autofocus misses (e.g. on a fine grid), the search starts where the image was the sharpest.
+- Loupe: after a successful autofocus it no longer refocuses, so it is faster; if autofocus misses (e.g. on a fine grid), the search starts where the image was the sharpest and looks on both sides of it.
 - The focus ring no longer turns red on a sharp distant picture when only a small movement (branches, a shaking hand) changed it.
 - After returning to the app a locked autofocus focuses on the same spot again instead of guessing the lens position.
 
