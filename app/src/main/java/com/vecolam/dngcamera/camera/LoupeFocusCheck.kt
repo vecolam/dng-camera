@@ -116,6 +116,11 @@ class LoupeFocusCheck(private val clock: () -> Long = System::currentTimeMillis)
         const val SHARP_POSITION = 0.6f
         const val BLURRED_POSITION = 0.35f
         /**
+         * A smaller loss than this is not called blurred: moving branches or a shaking hand change a sharp picture by
+         * about 10 % (S23 3x, trees and a block of flats: 0.89-0.93 of the peak); real misses ended at 0.73 or less.
+         */
+        const val BLURRED_MAX_SHARE = 0.8f
+        /**
          * The best sharpness must be at least this much above the worst one, otherwise there is nothing to compare.
          * A short search near the right distance changes the sharpness only a little, so the bar is low.
          */
@@ -152,7 +157,7 @@ class LoupeFocusCheck(private val clock: () -> Long = System::currentTimeMillis)
                     val position = (finalValue - low) / (peak - low)
                     when {
                         position >= SHARP_POSITION -> LoupeFocusVerdict.SHARP
-                        position < BLURRED_POSITION -> LoupeFocusVerdict.BLURRED
+                        position < BLURRED_POSITION && finalValue < BLURRED_MAX_SHARE * peak -> LoupeFocusVerdict.BLURRED
                         else -> LoupeFocusVerdict.UNKNOWN
                     }
                 }

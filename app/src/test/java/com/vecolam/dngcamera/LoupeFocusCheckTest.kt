@@ -59,6 +59,16 @@ class LoupeFocusCheckTest {
     }
 
     @Test
+    fun aSmallChangeInASharpDistantPictureIsNotRed() {
+        // S23 3x: branches moving in the wind, the photos were as sharp as with full auto
+        val tree = LoupeFocusCheck.evaluate(listOf(0.1060f, 0.1100f, 0.1178f, 0.1178f, 0.1058f), listOf(0.1061f, 0.1061f))
+        assertTrue(tree.verdict != LoupeFocusVerdict.BLURRED)
+        // A real miss: 73 % of the peak
+        val missed = LoupeFocusCheck.evaluate(listOf(0.1287f, 0.1287f, 0.1838f, 0.1838f), listOf(0.1346f, 0.1346f))
+        assertEquals(LoupeFocusVerdict.BLURRED, missed.verdict)
+    }
+
+    @Test
     fun aPlainKeyIsNotSharp() {
         // Honor screenshot: the loupe on a plain key cap, blurred, but noise changed the value by 11 %
         val search = listOf(0.0032f, 0.0045f, 0.0058f, 0.0060f)
